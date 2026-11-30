@@ -1,9 +1,9 @@
 {
-  "name": "GOLOS_0.2.23_x64-Original-Sidebar.exe",
-  "revision": "ca082974",
-  "sha256": "ddaa07dd868edcdc6a4e24c550db8229e77d9a5cfb3696279412a9b237ba7841",
-  "sizeBytes": 10817752,
-  "publishedAt": "2026-11-19T11:23:26Z",
-  "channel": "preview",
-  "version": "0.2.23"
+  "version": "0.2.24",
+  "name": "GOLOS_0.2.24_x64-Meeting-Recovery.exe",
+  "revision": "976f6273",
+  "sizeBytes": 10832725,
+  "sha256": "e0fb3dc926fd2951b869180c4ab5fe7a913bb58255bdcb24bac02dc4c6c43aa2",
+  "publishedAt": "2026-11-30T20:59:16.6318345Z",
+  "channel": "preview"
 }
