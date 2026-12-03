@@ -27,7 +27,7 @@ jobs:
           from pathlib import Path
           from datetime import datetime, timezone
           release=json.loads(Path('/tmp/kadr-release.json').read_text())
-          sha='ed9cd12532e42ba3d2cd33a2ec98c57429e00ee7'
+          sha='cf27332fb95cd0aa22db4ee0f47da68a23b4d839'
           assert release['prerelease'] and sha in release['body'], 'Wrong release identity'
           asset=next(a for a in release['assets'] if a['name']=='KADR-Setup-1.0.41.exe')
           assert asset['size']>10000000 and asset['digest'].startswith('sha256:'), 'Invalid installer'
