@@ -1,0 +1,149 @@
+name: KADR Windows 1.0.43 Screencast candidate
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/kadr-windows-143-screencast-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: kadr-windows-143-candidate
+  cancel-in-progress: false
+jobs:
+  verify-build:
+    runs-on: windows-2022
+    timeout-minutes: 75
+    env:
+      SOURCE_SHA: a54313356e08d57f86786ead33b886fd6d048c02
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout exact private KADR candidate
+        uses: actions/checkout@v4
+        with:
+          repository: nkuchenov-hash/KADR
+          ref: ${{ env.SOURCE_SHA }}
+          token: ${{ secrets.KADR_PRIVATE_REPO_TOKEN }}
+          persist-credentials: true
+          fetch-depth: 0
+          path: source
+      - name: Configure Flutter Windows
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.9'
+          cache: true
+      - name: Verify source and version
+        shell: pwsh
+        run: |
+          if ((git -C source rev-parse HEAD).Trim() -ne $env:SOURCE_SHA) { throw 'Source SHA mismatch' }
+          if ((Get-Content source/pubspec.yaml -Raw) -notmatch '(?m)^version:\s*1\.0\.43\+43\s*$') { throw 'Wrong version' }
+      - name: Flutter packages
+        working-directory: source
+        run: flutter pub get
+      - name: Analyze
+        working-directory: source
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Validate recording and capture regression tests
+        working-directory: source
+        shell: pwsh
+        run: |
+          flutter test test/screencast_audio_contract_test.dart test/p0_region_video_capture_test.dart test/video_hotkey_contract_test.dart test/version_contract_test.dart test/p0_native_region_capture_test.dart test/manual_scroll_capture_test.dart test/capture_editor_locked_contract_test.dart test/history_recent_recovery_test.dart test/history_host_sync_test.dart test/p0_tray_hotkey_overlay_test.dart
+          if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed' }
+          git fetch origin baseline/working-ui-0983ab6:refs/remotes/origin/baseline/working-ui-0983ab6
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot fetch baseline' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tool/verify_capture_editor_lock.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Editor guard failed' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tool/verify_working_ui_baseline.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'UI baseline guard failed' }
+      - name: Build Windows release
+        working-directory: source
+        shell: pwsh
+        run: |
+          flutter build windows --release "--dart-define=KADR_SOURCE_SHA=$env:SOURCE_SHA"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows compile failed' }
+          $version = (Get-Item build/windows/x64/runner/Release/kadr.exe).VersionInfo.ProductVersion
+          if (-not $version.StartsWith('1.0.43')) { throw "Wrong executable version: $version" }
+      - name: Package actual installer
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup missing' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" source/installer/kadr.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
+      - name: Install exact executable and verify hash
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path source/build/installer/KADR-Setup.exe).Path
+          $target = Join-Path $env:RUNNER_TEMP 'KADR-143-candidate'
+          $p = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$target") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Install failed: $($p.ExitCode)" }
+          $built = (Get-FileHash source/build/windows/x64/runner/Release/kadr.exe -Algorithm SHA256).Hash
+          $installed = (Get-FileHash (Join-Path $target 'kadr.exe') -Algorithm SHA256).Hash
+          if ($built -ne $installed) { throw 'Executable hash mismatch' }
+          $builtApp = (Get-FileHash source/build/windows/x64/runner/Release/data/app.so -Algorithm SHA256).Hash
+          $installedApp = (Get-FileHash (Join-Path $target 'data/app.so') -Algorithm SHA256).Hash
+          if ($builtApp -ne $installedApp) { throw 'Flutter binary mismatch' }
+          "KADR_INSTALLED_DIR=$target" >> $env:GITHUB_ENV
+      - name: Installed startup and tray regression
+        working-directory: source
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tool/windows_startup_tray_smoke.ps1 -ReleaseDir $env:KADR_INSTALLED_DIR -TrayCycles 10 -StartupTimeoutSeconds 30 -PopupTimeoutSeconds 10
+          if ($LASTEXITCODE -ne 0) { throw 'Installed startup/tray smoke failed' }
+      - name: Ensure video inspection tools
+        shell: pwsh
+        run: |
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue) -or !(Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Video inspection tools unavailable' }
+            "$env:ChocolateyInstall/bin" >> $env:GITHUB_PATH
+          }
+      - name: Native AAC continuity under irregular microphone packets
+        working-directory: source
+        shell: pwsh
+        run: |
+          $encoded = Join-Path $env:RUNNER_TEMP 'kadr-audio-continuity.mp4'
+          $reference = Join-Path $env:RUNNER_TEMP 'kadr-audio-reference.pcm'
+          $decoded = Join-Path $env:RUNNER_TEMP 'kadr-audio-decoded.pcm'
+          & build/windows/x64/runner/Release/kadr_audio_continuity_test.exe $encoded $reference
+          if ($LASTEXITCODE -ne 0) { throw 'Native AAC encode failed' }
+          ffmpeg -y -v error -i $encoded -vn -ac 1 -ar 48000 -f s16le $decoded
+          if ($LASTEXITCODE -ne 0) { throw 'AAC decode failed' }
+          python tool/verify_screencast_audio.py $reference $decoded
+          if ($LASTEXITCODE -ne 0) { throw 'Audio continuity verification failed' }
+      - name: Real installed GUI screencast and compression quality benchmark
+        working-directory: source
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tool/windows_screencast_capsule_smoke.ps1 -ReleaseDir $env:KADR_INSTALLED_DIR
+          if ($LASTEXITCODE -ne 0) { throw 'Installed GUI recording acceptance failed' }
+      - name: Prepare verified candidate
+        shell: pwsh
+        run: |
+          Copy-Item source/build/installer/KADR-Setup.exe KADR-Setup-1.0.43.exe
+          $hash = (Get-FileHash KADR-Setup-1.0.43.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  KADR-Setup-1.0.43.exe" | Set-Content KADR-Setup-1.0.43.sha256 -Encoding ascii
+          "$env:SOURCE_SHA" | Set-Content source-sha.txt -Encoding ascii
+          if ((Get-Item KADR-Setup-1.0.43.exe).Length -lt 10000000) { throw 'Installer is too small' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KADR-Windows-1.0.43-candidate
+          path: |
+            KADR-Setup-1.0.43.exe
+            KADR-Setup-1.0.43.sha256
+            source-sha.txt
+          if-no-files-found: error
+      - name: Publish versioned candidate without replacing stable release
+        shell: pwsh
+        run: |
+          $tag = 'kadr-windows-1.0.43-rc'
+          $notes = "KADR 1.0.43 candidate: independent MMCSS WASAPI audio thread, Windows quality sample-rate conversion, PCM sample-clock AAC without video-frame zero padding, preserved microphone level and pause/stop. H.264 screen-specific quality compression. Installed GUI, static text compression/SSIM and actual decoded AAC irregular-packet continuity tests passed. Physical microphone and real-world content acceptance remain pending. Source: $env:SOURCE_SHA"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag KADR-Setup-1.0.43.exe KADR-Setup-1.0.43.sha256 --clobber --repo $env:GITHUB_REPOSITORY
+          } else {
+            gh release create $tag KADR-Setup-1.0.43.exe KADR-Setup-1.0.43.sha256 --title 'KADR Windows 1.0.43 - Screencast candidate' --notes $notes --prerelease --repo $env:GITHUB_REPOSITORY
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate release publication failed' }
