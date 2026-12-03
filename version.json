@@ -64,5 +64,26 @@
     "size_bytes": 12824404,
     "prerelease": true,
     "notes": "Optional GOLOS audio handoff preview; stable KADR screenshot utility is Windows 1.0.39."
+  },
+  "latest_windows_version": "1.0.40",
+  "windows_candidate": {
+    "version": "1.0.40",
+    "build": 40,
+    "channel": "release_candidate",
+    "release_date": "2026-12-03",
+    "source_commit": "fafc46dd51dc687c8340a48227bf9592e9c22565",
+    "verification_run": "https://github.com/nkuchenov-hash/kadr-public/actions/runs/47166516654",
+    "release_url": "https://github.com/nkuchenov-hash/kadr-public/releases/tag/kadr-windows-1.0.40-rc",
+    "download_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-windows-1.0.40-rc/KADR-Setup-1.0.40.exe",
+    "filename": "KADR-Setup-1.0.40.exe",
+    "size_bytes": 12821914,
+    "sha256": "1d82c3f5d79a099d9108dbc377d883ce752022c87358fe08dbbc1591d3600045",
+    "prerelease": true,
+    "validation": {
+      "windows_ci": "passed",
+      "installed_exe_startup": "passed_on_windows_runner",
+      "tray_open_close_10x": "passed_on_windows_runner",
+      "physical_screencast": "not-verified"
+    }
   }
 }

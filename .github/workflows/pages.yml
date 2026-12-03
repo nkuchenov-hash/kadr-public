@@ -41,6 +41,9 @@ jobs:
               raise SystemExit('Website link does not match released Windows setup')
           if version not in html:
               raise SystemExit('Current Windows version missing from homepage')
+          candidate = manifest.get('windows_candidate')
+          if candidate and (candidate['download_url'] not in html or candidate['version'] not in html or not candidate['sha256']):
+              raise SystemExit('Windows candidate link or checksum missing')
           if not manifest['windows']['sha256']:
               raise SystemExit('No installer checksum in manifest')
           PY
