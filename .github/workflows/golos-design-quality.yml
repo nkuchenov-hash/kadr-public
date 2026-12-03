@@ -46,7 +46,7 @@ jobs:
             for(const [w,h,phone] of [[1000,820,false],[800,720,false],[360,800,true],[390,844,true],[430,932,true]]) {
               await page.setViewportSize({width:w,height:h});
               await page.goto('http://127.0.0.1:8765/golos/design/');
-              for(const skin of ['industrial','signal']) for(const theme of ['light','dark']) for(const tab of tabs) {
+              for(const skin of ['industrial','signal','studio']) for(const theme of ['light','dark']) for(const tab of tabs) {
                 await page.evaluate(({skin,theme,phone,tab})=>{
                   design(skin); window.theme(theme); device(phone); go(tab);
                 },{skin,theme,phone,tab});
@@ -62,7 +62,7 @@ jobs:
             }
             await page.setViewportSize({width:1000,height:820});
             await page.goto('http://127.0.0.1:8765/golos/design/');
-            await page.evaluate(()=>{design('signal');theme('dark');device(false);go('record');});
+            await page.evaluate(()=>{design('studio');theme('dark');device(false);go('record');});
             await page.locator('.lumenRec').click();
             await page.waitForTimeout(1200);
             await page.locator('.app').screenshot({path:out+'/recording.png',animations:'disabled'});
