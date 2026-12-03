@@ -35,13 +35,13 @@
       <div class="eyebrow">Release notes with a pulse</div>
       <h1>WHAT CHANGED<br>WHAT GETS BETTER</h1>
       <p>Every public KADR update gets a small release story here: what shipped, what became faster or easier, and which improvements you can use right away.</p>
-      <p><strong>Current releases: Windows 1.0.40 RC · Android 1.0.35 RC</strong> · <a href="../version.json">Version manifest and checksums</a></p>
+      <p><strong>Current releases: Windows 1.0.41 RC · Android 1.0.35 RC</strong> · <a href="../version.json">Version manifest and checksums</a></p>
     </div>
     <div data-lang="ru">
       <div class="eyebrow">Обновления живым языком</div>
       <h1>ЧТО ИЗМЕНИЛОСЬ<br>ЧТО СТАЛО ЛУЧШЕ</h1>
       <p>Каждое публичное обновление КАДР получает здесь короткую заметку: что вышло, что стало быстрее или удобнее и какими улучшениями уже можно пользоваться.</p>
-      <p><strong>Актуальные версии: Windows 1.0.40 RC · Android 1.0.35 RC</strong> · <a href="../version.json">Версии и контрольные суммы</a></p>
+      <p><strong>Актуальные версии: Windows 1.0.41 RC · Android 1.0.35 RC</strong> · <a href="../version.json">Версии и контрольные суммы</a></p>
     </div>
   </section>
 
@@ -77,6 +77,11 @@
   const esc=s=>(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
   const fallbackStories={
+    'kadr-windows-1.0.41-rc':{
+      en:{title:'KADR Windows 1.0.41 — working recording capsule',lede:'Choose the region, then click Start. The six red bars follow microphone PCM actually written to the recording.',body:['Start, Cancel, Pause, Resume, Mark and Stop are native Windows controls. Saving and done are explicit states.','Installed Windows mouse-control and MP4 checks passed; physical microphone acceptance remains pending.']},
+      ru:{title:'КАДР Windows 1.0.41 — управление скринкастом',lede:'Выделите область и нажмите «Старт». Шесть красных полос показывают реальный сигнал микрофона, поступающий в запись.',body:['Старт, Отмена, Пауза, Продолжить, Метка и Стоп работают через нативные кнопки Windows. Есть состояния сохранения и завершения.','Управление мышью в установленном приложении и создание MP4 проверены; физическая проверка микрофона ещё необходима.']}
+    },
+
     'kadr-windows-1.0.40-rc':{
       en:{title:'KADR Windows 1.0.40 — screencast with voice',lede:'Screen recording starts as soon as the mouse is released after selecting a region.',body:['Microphone is enabled by default. A compact red-and-black capsule displays elapsed time and audio status and provides pause, markers and stop. MP4 is saved to History.','Windows build, regression tests, exact installer verification and installed startup/tray checks passed. Physical screen and microphone recording acceptance remains pending. Stable 1.0.39 remains available.']},
       ru:{title:'КАДР Windows 1.0.40 — скринкасты с голосом',lede:'Запись экрана начинается сразу после выделения области и отпускания мыши.',body:['Микрофон включён по умолчанию. Компактная красно-чёрная капсула показывает время и статус звука, содержит паузу, метки и остановку. MP4 сохраняется в истории.','Сборка Windows, регрессионные тесты, проверка установщика, запуска и трея прошли. Проверка записи экрана и микрофона на реальном ПК ещё необходима. Стабильная 1.0.39 остаётся доступной.']}
