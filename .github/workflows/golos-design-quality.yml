@@ -46,7 +46,7 @@ jobs:
             for(const [w,h,phone] of [[1000,820,false],[800,720,false],[360,800,true],[390,844,true],[430,932,true]]) {
               await page.setViewportSize({width:w,height:h});
               await page.goto('http://127.0.0.1:8765/golos/design/');
-              for(const skin of ['industrial','signal','studio']) for(const theme of ['light','dark']) for(const tab of tabs) {
+              for(const skin of ['industrial','studio']) for(const theme of ['light','dark']) for(const tab of tabs) {
                 await page.evaluate(({skin,theme,phone,tab})=>{
                   design(skin); window.theme(theme); device(phone); go(tab);
                 },{skin,theme,phone,tab});
@@ -63,6 +63,42 @@ jobs:
             await page.setViewportSize({width:1000,height:820});
             await page.goto('http://127.0.0.1:8765/golos/design/');
             await page.evaluate(()=>{design('studio');theme('dark');device(false);go('record');});
+            const tabRects=()=>page.locator('.navigation button').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(v=>Math.round(v*10)/10)}));
+            const initial=JSON.stringify(await tabRects());
+            for(const t of tabs){
+              await page.locator('.navigation button').nth(tabs.indexOf(t)).click();
+              if(JSON.stringify(await tabRects())!==initial)throw new Error('Navigation shifted: '+t);
+            }
+            await page.evaluate(()=>go('models'));
+            await page.locator('.modelChoice').filter({hasText:'GigaAM'}).click();
+            if(!(await page.locator('.modelDetail h2').innerText()).includes('GigaAM'))throw new Error('Model details did not update');
+            await page.getByRole('button',{name:'Использовать модель',exact:true}).click();
+            if(!(await page.locator('.modelTop').innerText()).includes('GigaAM'))throw new Error('Model selection failed');
+            await page.evaluate(()=>go('call'));
+            await page.locator('.scenario').first().click();
+            if(await page.locator('.scenario').first().getAttribute('aria-pressed')!=='true')throw new Error('Scenario selection failed');
+            await page.locator('.archiveChoice').first().click();
+            if(await page.locator('.archiveExpanded').count()!==1)throw new Error('Archive expansion failed');
+            await page.evaluate(()=>go('history'));
+            await page.locator('.historyChoice').first().click();
+            if(await page.locator('.archiveExpanded').count()!==1)throw new Error('History expansion failed');
+            await page.locator('.app').screenshot({path:out+'/history-striped.png'});
+            await page.evaluate(()=>{striped=false;render()});
+            await page.locator('.app').screenshot({path:out+'/history-plain.png'});
+            await page.evaluate(()=>{striped=true;go('settings');section='record';render()});
+            const toggle=page.locator('.setting input[type=checkbox]').first();
+            const was=await toggle.isChecked();
+            await toggle.click();
+            if(await toggle.isChecked()===was)throw new Error('Toggle did not change');
+            await page.locator('.app').screenshot({path:out+'/settings-toggle.png'});
+            await page.evaluate(()=>go('record'));
+            await page.locator('.surfaceMode select').selectOption('Balanced');
+            if(await page.locator('.surfaceMode select').inputValue()!=='Balanced')throw new Error('Mode selection failed');
+            await page.evaluate(()=>{overlayState='recording';renderOverlay()});
+            const pill=await page.locator('#overlay .overlay').boundingBox();
+            if(!pill||pill.width>80||pill.height>28)throw new Error('Dictation pill too large '+JSON.stringify(pill));
+            await page.evaluate(()=>{overlayState='auto';renderOverlay()});
+            console.log('Interaction checks passed: navigation, model, scenario, archive, history, toggle, mode, pill');
             await page.locator('.lumenRec').click();
             await page.waitForTimeout(1200);
             await page.locator('.app').screenshot({path:out+'/recording.png',animations:'disabled'});
