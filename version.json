@@ -65,25 +65,27 @@
     "prerelease": true,
     "notes": "Optional GOLOS audio handoff preview; stable KADR screenshot utility is Windows 1.0.39."
   },
-  "latest_windows_version": "1.0.41",
+  "latest_windows_version": "1.0.43",
   "windows_candidate": {
-    "version": "1.0.41",
-    "build": 41,
+    "version": "1.0.43",
+    "build": 43,
     "channel": "release_candidate",
     "release_date": "2026-12-03",
-    "source_commit": "cf27332fb95cd0aa22db4ee0f47da68a23b4d839",
-    "verification_run": "https://github.com/nkuchenov-hash/kadr-public/actions/runs/47173740490",
-    "release_url": "https://github.com/nkuchenov-hash/kadr-public/releases/tag/kadr-windows-1.0.41-rc",
-    "download_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-windows-1.0.41-rc/KADR-Setup-1.0.41.exe",
-    "filename": "KADR-Setup-1.0.41.exe",
-    "size_bytes": 12826922,
-    "sha256": "1752a79ac2e550905a9165228ea61cc77a8417875f6bc417195f6aae44dd12f4",
+    "source_commit": "a54313356e08d57f86786ead33b886fd6d048c02",
+    "verification_run": "https://github.com/nkuchenov-hash/kadr-public/actions/runs/47199705356",
+    "release_url": "https://github.com/nkuchenov-hash/kadr-public/releases/tag/kadr-windows-1.0.43-rc",
+    "download_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-windows-1.0.43-rc/KADR-Setup-1.0.43.exe",
+    "filename": "KADR-Setup-1.0.43.exe",
+    "size_bytes": 12837429,
+    "sha256": "4243bcffaf0b4a56e0ff9d71ff17ac71735c0d44cad126412404b021cc49a4b0",
     "prerelease": true,
     "validation": {
       "windows_ci": "passed",
       "installed_exe_startup": "passed_on_windows_runner",
       "native_mouse_start_cancel_pause_resume_stop": "passed_on_windows_runner",
       "finalized_mp4": "passed_on_windows_runner",
+      "static_screen_compression_and_ssim": "passed_on_windows_runner",
+      "decoded_aac_continuity": "passed_on_windows_runner",
       "physical_microphone": "not-verified"
     }
   }
