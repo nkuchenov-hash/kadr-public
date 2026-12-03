@@ -70,18 +70,28 @@ jobs:
               if(JSON.stringify(await tabRects())!==initial)throw new Error('Navigation shifted: '+t);
             }
             await page.evaluate(()=>go('models'));
-            await page.locator('.modelChoice').filter({hasText:'GigaAM'}).click();
-            if(!(await page.locator('.modelDetail h2').innerText()).includes('GigaAM'))throw new Error('Model details did not update');
-            await page.getByRole('button',{name:'Использовать модель',exact:true}).click();
+            if(await page.locator('.compareRow').count()!==8)throw new Error('Expected all eight models in comparison');
+            await page.locator('.compareRow[data-model="gigaam"]').getByRole('button',{name:'Выбрать',exact:true}).click();
             if(!(await page.locator('.modelTop').innerText()).includes('GigaAM'))throw new Error('Model selection failed');
             await page.evaluate(()=>go('call'));
             await page.locator('.scenario').first().click();
             if(await page.locator('.scenario').first().getAttribute('aria-pressed')!=='true')throw new Error('Scenario selection failed');
+            const scenarioRects=()=>page.locator('.scenario').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(v=>Math.round(v*10)/10)}));
+            const scenarioStart=JSON.stringify(await scenarioRects());
+            for(let i=0;i<3;i++){await page.locator('.scenario').nth(i).click();if(JSON.stringify(await scenarioRects())!==scenarioStart)throw new Error('Scenario moved: '+i)}
             await page.locator('.archiveChoice').first().click();
             if(await page.locator('.archiveExpanded').count()!==1)throw new Error('Archive expansion failed');
+            if(await page.locator('.archiveExpanded .demoPlayer').count()!==1)throw new Error('Audio archive player missing');
+            await page.locator('.archiveExpanded .demoPlayer input').fill('1');
+            await page.locator('.archiveExpanded .playControl').click();
+            await page.waitForTimeout(300);
+            if(await page.locator('.archiveExpanded .playControl').getAttribute('aria-label')!=='Пауза')throw new Error('Audio play state failed');
+            await page.locator('.archiveExpanded .playControl').click();
             await page.evaluate(()=>go('history'));
             await page.locator('.historyChoice').first().click();
             if(await page.locator('.archiveExpanded').count()!==1)throw new Error('History expansion failed');
+            if(await page.locator('.archiveExpanded .demoPlayer').count()!==1)throw new Error('History player missing');
+            await page.locator('.archiveExpanded .demoPlayer input').fill('1');
             await page.locator('.app').screenshot({path:out+'/history-striped.png'});
             await page.evaluate(()=>{striped=false;render()});
             await page.locator('.app').screenshot({path:out+'/history-plain.png'});
@@ -96,7 +106,12 @@ jobs:
             if(await page.locator('.surfaceMode select').inputValue()!=='Balanced')throw new Error('Mode selection failed');
             await page.evaluate(()=>{overlayState='recording';renderOverlay()});
             const pill=await page.locator('#overlay .overlay').boundingBox();
-            if(!pill||pill.width>80||pill.height>28)throw new Error('Dictation pill too large '+JSON.stringify(pill));
+            if(!pill||pill.width!==132||pill.height!==30)throw new Error('Unexpected dictation pill size '+JSON.stringify(pill));
+            for(const state of ['idle','recording','processing','refining','done','audioRecording','error']){
+              await page.evaluate(s=>{overlayState=s;renderOverlay()},state);
+              const box=await page.locator('#overlay .overlay').boundingBox();
+              if(!box||box.width!==pill.width||box.height!==pill.height||Math.abs(box.x-pill.x)>.5||Math.abs(box.y-pill.y)>.5)throw new Error('Pill shifted: '+state);
+            }
             await page.evaluate(()=>{overlayState='auto';renderOverlay()});
             console.log('Interaction checks passed: navigation, model, scenario, archive, history, toggle, mode, pill');
             await page.locator('.lumenRec').click();
