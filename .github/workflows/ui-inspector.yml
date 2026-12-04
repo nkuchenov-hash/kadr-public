@@ -16,9 +16,9 @@ permissions:
   contents: read
 jobs:
   audit:
-    uses: nkuchenov-hash/ui-inspector/.github/workflows/audit.yml@f3d9017175443586ab7774ab8654eb3eb0c4b3ab
+    uses: nkuchenov-hash/ui-inspector/.github/workflows/audit.yml@592f9a9e0265b86ba3b1e3c806a5007d88cd16d8
     with:
-      engine-ref: f3d9017175443586ab7774ab8654eb3eb0c4b3ab
-      staging-url: ${{ vars.UI_STAGING_URL }}
+      engine-ref: 592f9a9e0265b86ba3b1e3c806a5007d88cd16d8
+      static-directory: '.'
       enforce: false
       upload-public-evidence: false
