@@ -1,0 +1,86 @@
+name: GOLOS Surface - UI Inspector
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'golos/design/index.html'
+      - '.github/workflows/golos-ui-inspector.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: project
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: nkuchenov-hash/ui-inspector
+          ref: 2429a798bff512f23bc528110a54aa91334bd99f
+          path: inspector
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --prefix inspector
+      - run: python -m pip install -r inspector/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Prepare isolated Surface test fixture
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json, hashlib
+          root=Path('project')
+          source=root/'golos/design/index.html'
+          html=source.read_text(encoding='utf-8')
+          marker="render();\n</script></html>"
+          assert html.count(marker)==1, 'Prototype initialization changed'
+          fixture=root/'golos-audit-fixture'
+          fixture.mkdir(exist_ok=True)
+          # Only the initial view is selected; all production rendering and styles remain intact.
+          init="""
+          const auditParams=new URLSearchParams(location.search);
+          skin='studio';mode=auditParams.get('theme')==='light'?'light':'dark';
+          phone=innerWidth<600;tab=auditParams.get('tab')||'record';
+          if(tab==='settings')section=auditParams.get('section')||'interface';
+          render();
+          </script></html>"""
+          (fixture/'index.html').write_text(html.replace(marker,init),encoding='utf-8')
+          routes=['/?tab='+tab+'&theme='+theme for theme in ['light','dark'] for tab in ['record','call','history','models','logs']]
+          routes += ['/?tab=settings&theme='+theme+'&section='+section for theme in ['light','dark'] for section in ['interface','record','audio','post','app','about']]
+          # Settings keys are validated from the actual source in a separate preflight below.
+          import re
+          match=re.search(r'(?:const|let) sections\s*=\s*\{([^}]+)\}',html)
+          if match:
+              keys=re.findall(r'([a-zA-Z_]\w*)\s*:',match.group(1))
+              if keys:
+                  routes=[r for r in routes if 'tab=settings' not in r]+['/?tab=settings&theme='+theme+'&section='+key for theme in ['light','dark'] for key in keys]
+          cfg={'name':'GOLOS Surface','platform':'web','routes':routes,'widths':[360,390,800,960,1280],'design_checks':[{'id':'PREF.SURFACE.NO-BOUNCE','selector':'.surfaceKey','property':'transform','expected':'none'}]}
+          (root/'ui-inspector.json').write_text(json.dumps(cfg,ensure_ascii=False),encoding='utf-8')
+          print('Source SHA256:',hashlib.sha256(html.encode()).hexdigest())
+          print('Routes:',routes)
+          PY
+      - name: Run UI Inspector on latest Surface snapshot
+        run: python inspector/ci_static.py project --site-directory golos-audit-fixture --out audit-report
+      - name: Summarize evidence
+        if: always()
+        run: |
+          python inspector/ci_summary.py audit-report/report.json --out summary/summary.md
+          cat summary/summary.md >> "$GITHUB_STEP_SUMMARY"
+          cat summary/summary.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: golos-surface-ui-inspector
+          path: |
+            audit-report/
+            summary/
+          if-no-files-found: warn
+          retention-days: 7
