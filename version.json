@@ -18,21 +18,21 @@
     "version_location": "Settings > About and tray"
   },
   "android": {
-    "version": "1.0.35",
-    "build": 45,
-    "download_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-mobile-1.0.35-golos-bridge-rc/KADR-Mobile-1.0.35.apk",
-    "filename": "KADR-Mobile-1.0.35.apk",
+    "version": "1.0.36",
+    "build": 46,
+    "download_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-mobile-1.0.36-resilient-transfer-rc/KADR-Mobile-1.0.36.apk",
+    "filename": "KADR-Mobile-1.0.36.apk",
     "version_location": "Settings > bottom",
-    "checksum_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-mobile-1.0.35-golos-bridge-rc/SHA256SUMS.txt",
-    "release_date": "2026-11-15",
-    "source_commit": "1780ea20933581b60c0eb6b6aef075b2eb822463",
-    "verification_run": "https://github.com/nkuchenov-hash/kadr-public/actions/runs/43734391743",
+    "checksum_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-mobile-1.0.36-resilient-transfer-rc/SHA256SUMS.txt",
+    "release_date": "2026-12-11",
+    "source_commit": "521ff2424f5a488ec5ddab0e606cb1473824be20",
+    "verification_run": "https://github.com/nkuchenov-hash/kadr-public/actions/runs/48792566610",
     "physical_phone_to_pc_delivery": "not_verified",
-    "size_bytes": 52065157,
+    "size_bytes": 52081541,
     "physical_android_16_acceptance": "not_verified",
     "release_status": "release_candidate",
-    "release_url": "https://github.com/nkuchenov-hash/kadr-public/releases/tag/kadr-mobile-1.0.35-golos-bridge-rc",
-    "sha256": "dda8bd3f8be600ef7d13ab2e3a3f7cfa1881ef96543a3af7befce8b5cac17778"
+    "release_url": "https://github.com/nkuchenov-hash/kadr-public/releases/tag/kadr-mobile-1.0.36-resilient-transfer-rc",
+    "sha256": "b137ebc4f96ff638259c9dce98cb9982849715e50e9bd93ba739e8dc43077205"
   },
   "validation": {
     "windows_ci": "passed",
