@@ -35,13 +35,13 @@
       <div class="eyebrow">Release notes with a pulse</div>
       <h1>WHAT CHANGED<br>WHAT GETS BETTER</h1>
       <p>Every public KADR update gets a small release story here: what shipped, what became faster or easier, and which improvements you can use right away.</p>
-      <p><strong>Current releases: Windows 1.0.45 RC · Android 1.0.37 RC</strong> · <a href="../version.json">Version manifest and checksums</a></p>
+      <p><strong>Current releases: Windows 1.0.46 RC · Android 1.0.37 RC</strong> · <a href="../version.json">Version manifest and checksums</a></p>
     </div>
     <div data-lang="ru">
       <div class="eyebrow">Обновления живым языком</div>
       <h1>ЧТО ИЗМЕНИЛОСЬ<br>ЧТО СТАЛО ЛУЧШЕ</h1>
       <p>Каждое публичное обновление КАДР получает здесь короткую заметку: что вышло, что стало быстрее или удобнее и какими улучшениями уже можно пользоваться.</p>
-      <p><strong>Актуальные версии: Windows 1.0.45 RC · Android 1.0.37 RC</strong> · <a href="../version.json">Версии и контрольные суммы</a></p>
+      <p><strong>Актуальные версии: Windows 1.0.46 RC · Android 1.0.37 RC</strong> · <a href="../version.json">Версии и контрольные суммы</a></p>
     </div>
   </section>
 
@@ -89,6 +89,11 @@
   const esc=s=>(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
   const fallbackStories={
+    'kadr-windows-1.0.46-rc':{
+      en:{title:'KADR Windows 1.0.46 — readable tray and self-capture',lede:'A single recent-files dropdown and shared readable typography.',body:['The tray is captured before it is dismissed. Shared UI typography uses a 14px minimum and 16px body, with the separately locked editor toolbar preserved.','Automated checks cover type filtering, typography and installed startup/tray behavior. Physical PC acceptance remains pending.']},
+      ru:{title:'КАДР Windows 1.0.46 — читаемый трей и захват меню',lede:'Один выпадающий список недавних файлов и единая типографика.',body:['Трей попадает в снимок до его закрытия. Общие стили используют минимум 14 px и основной текст 16 px; защищённая панель редактора сохранена.','Автоматические проверки охватывают фильтрацию, типографику и запуск установленного трея. Проверка на физическом ПК ещё необходима.']}
+    },
+
     'kadr-windows-1.0.45-rc':{
       en:{title:'KADR Windows 1.0.45 — long captures in the tray',lede:'Four scrolling directions, independent recent-file filters and native bulk drag.',body:['Long captures are saved directly into Recent. Drag PDFs and PNGs from the tray without opening Explorer. Horizontal captures export as PNG or landscape PDF.','Automated validation includes pixel stitching, export, category filters and installed tray tests. Settings and History remain capturable; direct receiver and relay status are independent. Physical PC acceptance remains pending.']},
       ru:{title:'КАДР Windows 1.0.45 — длинные снимки в трее',lede:'Четыре направления прокрутки, фильтры недавних файлов и групповое перетаскивание.',body:['Длинные снимки сохраняются в недавних. PDF и PNG можно перетаскивать из трея без открытия папки. Горизонтальные снимки экспортируются в PNG или альбомный PDF.','Автоматические проверки включают сшивку, экспорт, фильтры и запуск установленного трея. Настройки и история доступны для захвата; статусы прямого приёма и Relay разделены. Проверка на физическом ПК ещё необходима.']}

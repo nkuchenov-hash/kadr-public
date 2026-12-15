@@ -65,19 +65,19 @@
     "prerelease": true,
     "notes": "Optional GOLOS audio handoff preview; stable KADR screenshot utility is Windows 1.0.39."
   },
-  "latest_windows_version": "1.0.45",
+  "latest_windows_version": "1.0.46",
   "windows_candidate": {
-    "version": "1.0.45",
-    "build": 45,
+    "version": "1.0.46",
+    "build": 46,
     "channel": "release_candidate",
     "release_date": "2026-12-15",
-    "source_commit": "ec81531a6b2bb36742bdc4ce8bbb639168b6a079",
-    "verification_run": "https://github.com/nkuchenov-hash/kadr-public/actions/runs/49514036995",
-    "release_url": "https://github.com/nkuchenov-hash/kadr-public/releases/tag/kadr-windows-1.0.45-rc",
-    "download_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-windows-1.0.45-rc/KADR-Setup-1.0.45.exe",
-    "filename": "KADR-Setup-1.0.45.exe",
-    "size_bytes": 12842034,
-    "sha256": "a0c3cedea5bd547455a9412e0b83477b025fc2bf86f3fdb75eea722dda3e1329",
+    "source_commit": "7259bb4805acaebdc845ee9ed8aa5e31803e8fb2",
+    "verification_run": "https://github.com/nkuchenov-hash/kadr-public/actions/runs/49525523308",
+    "release_url": "https://github.com/nkuchenov-hash/kadr-public/releases/tag/kadr-windows-1.0.46-rc",
+    "download_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-windows-1.0.46-rc/KADR-Setup-1.0.46.exe",
+    "filename": "KADR-Setup-1.0.46.exe",
+    "size_bytes": 12846728,
+    "sha256": "bad4b9ccde1d5467d1d2c4405fa3a94c12eff14ac932024198a864629c8efebd",
     "prerelease": true,
     "validation": {
       "windows_ci": "passed",
@@ -90,7 +90,10 @@
       "horizontal_stitch_export_unit_tests": "passed",
       "tray_recent_filters_unit_tests": "passed",
       "tray_open_close_40x": "passed_on_windows_runner",
-      "physical_horizontal_scrolling": "not-verified"
+      "physical_horizontal_scrolling": "not-verified",
+      "tray_dropdown_widget_tests": "passed",
+      "shared_typography_tests": "passed",
+      "physical_tray_self_capture": "not-verified"
     }
   }
 }
