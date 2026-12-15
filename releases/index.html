@@ -35,13 +35,13 @@
       <div class="eyebrow">Release notes with a pulse</div>
       <h1>WHAT CHANGED<br>WHAT GETS BETTER</h1>
       <p>Every public KADR update gets a small release story here: what shipped, what became faster or easier, and which improvements you can use right away.</p>
-      <p><strong>Current releases: Windows 1.0.43 RC · Android 1.0.37 RC</strong> · <a href="../version.json">Version manifest and checksums</a></p>
+      <p><strong>Current releases: Windows 1.0.45 RC · Android 1.0.37 RC</strong> · <a href="../version.json">Version manifest and checksums</a></p>
     </div>
     <div data-lang="ru">
       <div class="eyebrow">Обновления живым языком</div>
       <h1>ЧТО ИЗМЕНИЛОСЬ<br>ЧТО СТАЛО ЛУЧШЕ</h1>
       <p>Каждое публичное обновление КАДР получает здесь короткую заметку: что вышло, что стало быстрее или удобнее и какими улучшениями уже можно пользоваться.</p>
-      <p><strong>Актуальные версии: Windows 1.0.43 RC · Android 1.0.37 RC</strong> · <a href="../version.json">Версии и контрольные суммы</a></p>
+      <p><strong>Актуальные версии: Windows 1.0.45 RC · Android 1.0.37 RC</strong> · <a href="../version.json">Версии и контрольные суммы</a></p>
     </div>
   </section>
 
@@ -89,6 +89,11 @@
   const esc=s=>(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
   const fallbackStories={
+    'kadr-windows-1.0.45-rc':{
+      en:{title:'KADR Windows 1.0.45 — long captures in the tray',lede:'Four scrolling directions, independent recent-file filters and native bulk drag.',body:['Long captures are saved directly into Recent. Drag PDFs and PNGs from the tray without opening Explorer. Horizontal captures export as PNG or landscape PDF.','Automated validation includes pixel stitching, export, category filters and installed tray tests. Settings and History remain capturable; direct receiver and relay status are independent. Physical PC acceptance remains pending.']},
+      ru:{title:'КАДР Windows 1.0.45 — длинные снимки в трее',lede:'Четыре направления прокрутки, фильтры недавних файлов и групповое перетаскивание.',body:['Длинные снимки сохраняются в недавних. PDF и PNG можно перетаскивать из трея без открытия папки. Горизонтальные снимки экспортируются в PNG или альбомный PDF.','Автоматические проверки включают сшивку, экспорт, фильтры и запуск установленного трея. Настройки и история доступны для захвата; статусы прямого приёма и Relay разделены. Проверка на физическом ПК ещё необходима.']}
+    },
+
     'kadr-windows-1.0.43-rc':{
       en:{title:'KADR Windows 1.0.43 — compact video and continuous audio',lede:'Quality-based H.264 VBR retains the selected area at original resolution and 30 fps.',body:['Independent WASAPI audio capture uses the Windows quality resampler and PCM sample clock. Decoded AAC continuity, installed GUI controls, and static-screen bitrate/SSIM passed.','File size varies by content. Physical microphone acceptance remains pending.']},
       ru:{title:'КАДР Windows 1.0.43 — компактное видео и непрерывный звук',lede:'H.264 с переменным битрейтом и приоритетом качества сохраняет исходное разрешение и 30 кадров в секунду.',body:['Независимый захват WASAPI использует качественное преобразование частоты Windows и непрерывную шкалу PCM. Проверены декодированный AAC, управление мышью, битрейт и SSIM статичного экрана.','Размер зависит от содержимого. Физическая проверка микрофона ещё необходима.']}
