@@ -16,7 +16,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 75
     env:
-      SOURCE_SHA: 25f911ceb62884877c826b4e3382717032671446
+      SOURCE_SHA: 8e4200506252feffadc1f58c8e7efff069975465
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout exact private KADR candidate
