@@ -35,13 +35,13 @@
       <div class="eyebrow">Release notes with a pulse</div>
       <h1>WHAT CHANGED<br>WHAT GETS BETTER</h1>
       <p>Every public KADR update gets a small release story here: what shipped, what became faster or easier, and which improvements you can use right away.</p>
-      <p><strong>Current releases: Windows 1.0.47 RC · Android 1.0.37 RC</strong> · <a href="../version.json">Version manifest and checksums</a></p>
+      <p><strong>Current releases: Windows 1.0.48 RC · Android 1.0.37 RC</strong> · <a href="../version.json">Version manifest and checksums</a></p>
     </div>
     <div data-lang="ru">
       <div class="eyebrow">Обновления живым языком</div>
       <h1>ЧТО ИЗМЕНИЛОСЬ<br>ЧТО СТАЛО ЛУЧШЕ</h1>
       <p>Каждое публичное обновление КАДР получает здесь короткую заметку: что вышло, что стало быстрее или удобнее и какими улучшениями уже можно пользоваться.</p>
-      <p><strong>Актуальные версии: Windows 1.0.47 RC · Android 1.0.37 RC</strong> · <a href="../version.json">Версии и контрольные суммы</a></p>
+      <p><strong>Актуальные версии: Windows 1.0.48 RC · Android 1.0.37 RC</strong> · <a href="../version.json">Версии и контрольные суммы</a></p>
     </div>
   </section>
 
@@ -89,6 +89,11 @@
   const esc=s=>(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
   const fallbackStories={
+    'kadr-windows-1.0.48-rc':{
+      en:{title:'KADR Windows 1.0.48 — compact phone status',lede:'More room for recent captures on the phone tab.',body:['Receiver status is shown as a small indicator within the phone tab, with details available on hover. No additional status row.','Tray dimensions and typography remain unchanged. The phone and PC list bounds are verified in both themes.']},
+      ru:{title:'КАДР Windows 1.0.48 — компактный статус телефона',lede:'Больше места для недавних снимков телефона.',body:['Статус приёмника встроен во вкладку телефона, подробности доступны при наведении. Отдельная строка убрана.','Габариты трея и типографика не изменены. Высота списков ПК и телефона проверяется в обеих темах.']}
+    },
+
     'kadr-windows-1.0.47-rc':{
       en:{title:'KADR Windows 1.0.47 — tray self-capture',lede:'Keyboard focus changes no longer close the tray.',body:['The tray dismisses on a real outside click. Its frozen desktop pixels are painted before the transient host is hidden.','Installed Windows test uses Alt+A and real mouse selection and compares tray pixels before capture and during selection. Physical PC acceptance remains pending.']},
       ru:{title:'КАДР Windows 1.0.47 — захват трея',lede:'Потеря фокуса больше не закрывает меню.',body:['Трей закрывается по клику вне меню. Замороженное изображение экрана отрисовывается до скрытия трея.','Тест установленной версии Windows использует Alt+A, реальное выделение мышью и сравнение пикселей трея. Проверка на физическом ПК ещё необходима.']}
