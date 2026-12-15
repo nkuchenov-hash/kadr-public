@@ -27,7 +27,7 @@ jobs:
           from pathlib import Path
           from datetime import datetime, timezone
           release=json.loads(Path('/tmp/kadr-release.json').read_text())
-          sha='14f86af1fce3937b60393c3d0d29abe303781351'
+          sha='ec81531a6b2bb36742bdc4ce8bbb639168b6a079'
           assert release['prerelease'] and sha in release['body'], 'Wrong release identity'
           asset=next(a for a in release['assets'] if a['name']=='KADR-Setup-1.0.45.exe')
           assert asset['size']>10000000 and asset['digest'].startswith('sha256:'), 'Invalid installer'
@@ -46,8 +46,8 @@ jobs:
           journal=rp.read_text().replace('Windows 1.0.43 RC · Android','Windows 1.0.45 RC · Android').replace('Windows 1.0.44 RC · Android','Windows 1.0.45 RC · Android')
           if "'kadr-windows-1.0.45-rc':" not in journal:
               entry="""    'kadr-windows-1.0.45-rc':{
-                en:{title:'KADR Windows 1.0.45 — long captures in the tray',lede:'Four scrolling directions and independent recent-file filters.',body:['Long captures are saved directly into Recent. Drag PDFs and PNGs from the tray without opening Explorer. Horizontal captures export as PNG or landscape PDF.','Automated validation includes pixel stitching, export, category filters and installed tray tests. Physical PC acceptance remains pending.']},
-                ru:{title:'КАДР Windows 1.0.45 — длинные снимки в трее',lede:'Четыре направления прокрутки и фильтры недавних файлов.',body:['Длинные снимки сохраняются в недавних. PDF и PNG можно перетаскивать из трея без открытия папки. Горизонтальные снимки экспортируются в PNG или альбомный PDF.','Автоматические проверки включают сшивку, экспорт, фильтры и запуск установленного трея. Проверка на физическом ПК ещё необходима.']}
+                en:{title:'KADR Windows 1.0.45 — long captures in the tray',lede:'Four scrolling directions, independent recent-file filters and native bulk drag.',body:['Long captures are saved directly into Recent. Drag PDFs and PNGs from the tray without opening Explorer. Horizontal captures export as PNG or landscape PDF.','Automated validation includes pixel stitching, export, category filters and installed tray tests. Settings and History remain capturable; direct receiver and relay status are independent. Physical PC acceptance remains pending.']},
+                ru:{title:'КАДР Windows 1.0.45 — длинные снимки в трее',lede:'Четыре направления прокрутки, фильтры недавних файлов и групповое перетаскивание.',body:['Длинные снимки сохраняются в недавних. PDF и PNG можно перетаскивать из трея без открытия папки. Горизонтальные снимки экспортируются в PNG или альбомный PDF.','Автоматические проверки включают сшивку, экспорт, фильтры и запуск установленного трея. Настройки и история доступны для захвата; статусы прямого приёма и Relay разделены. Проверка на физическом ПК ещё необходима.']}
               },
           """
               journal=journal.replace('const fallbackStories={','const fallbackStories={\n'+entry,1)
