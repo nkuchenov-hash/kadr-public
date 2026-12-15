@@ -1,0 +1,75 @@
+name: Publish tested KADR 1.0.48 on website
+on:
+  workflow_run:
+    workflows: ['KADR Windows 1.0.48 Compact phone status candidate']
+    types: [completed]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  publish-site:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERIFIED_RUN: ${{ github.event.workflow_run.id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Validate published candidate asset and update website atomically
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/kadr-windows-1.0.48-rc" > /tmp/kadr-release.json
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          from datetime import datetime, timezone
+          release=json.loads(Path('/tmp/kadr-release.json').read_text())
+          sha='a076b23c773ea5d62892b8bbf6d11a68593875e1'
+          assert release['prerelease'] and sha in release['body'], 'Wrong release identity'
+          asset=next(a for a in release['assets'] if a['name']=='KADR-Setup-1.0.48.exe')
+          assert asset['size']>10000000 and asset['digest'].startswith('sha256:'), 'Invalid installer'
+          p=Path('version.json')
+          m=json.loads(p.read_text())
+          if m.get('latest_windows_version') not in ('1.0.47','1.0.48'):
+              raise SystemExit('Refusing to overwrite unrelated website version')
+          prev=m['windows_candidate']
+          p2=Path('index.html')
+          html=p2.read_text()
+          html=html.replace(prev['download_url'],asset['browser_download_url']).replace('1.0.47','1.0.48')
+          html=html.replace('11 Dec 2026</p>','15 Dec 2026</p>').replace('11 декабря 2026</p>','15 декабря 2026</p>')
+          assert asset['browser_download_url'] in html
+          p2.write_text(html)
+          rp=Path('releases/index.html')
+          journal=rp.read_text().replace('Windows 1.0.47 RC · Android','Windows 1.0.48 RC · Android')
+          if "'kadr-windows-1.0.48-rc':" not in journal:
+              entry="""    'kadr-windows-1.0.48-rc':{
+                en:{title:'KADR Windows 1.0.48 — compact phone status',lede:'More room for recent captures on the phone tab.',body:['Receiver status is shown as a small indicator within the phone tab, with details available on hover. No additional status row.','Tray dimensions and typography remain unchanged. The phone and PC list bounds are verified in both themes.']},
+                ru:{title:'КАДР Windows 1.0.48 — компактный статус телефона',lede:'Больше места для недавних снимков телефона.',body:['Статус приёмника встроен во вкладку телефона, подробности доступны при наведении. Отдельная строка убрана.','Габариты трея и типографика не изменены. Высота списков ПК и телефона проверяется в обеих темах.']}
+              },
+          """
+              journal=journal.replace('const fallbackStories={','const fallbackStories={\n'+entry,1)
+          rp.write_text(journal)
+          m['latest_windows_version']='1.0.48'
+          m['windows_candidate']={
+            'version':'1.0.48','build':48,'channel':'release_candidate','release_date':datetime.now(timezone.utc).strftime('%Y-%m-%d'),
+            'source_commit':sha,'verification_run':'https://github.com/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/'+os.environ['VERIFIED_RUN'],
+            'release_url':release['html_url'],'download_url':asset['browser_download_url'],'filename':asset['name'],
+            'size_bytes':asset['size'],'sha256':asset['digest'].split(':',1)[1],'prerelease':True,
+            'validation':{'windows_ci':'passed','installed_exe_startup':'passed_on_windows_runner','native_mouse_start_cancel_pause_resume_stop':'passed_on_windows_runner','finalized_mp4':'passed_on_windows_runner','static_screen_compression_and_ssim':'passed_on_windows_runner','decoded_aac_continuity':'passed_on_windows_runner','physical_microphone':'not-verified','horizontal_stitch_export_unit_tests':'passed','tray_recent_filters_unit_tests':'passed','tray_open_close_40x':'passed_on_windows_runner','physical_horizontal_scrolling':'not-verified','tray_dropdown_widget_tests':'passed','shared_typography_tests':'passed','physical_tray_self_capture':'not-verified','installed_tray_self_capture_pixel_match':'passed_on_windows_runner','equal_phone_pc_list_bounds':'passed'}
+          }
+          assert m['windows']['download_url'] in html, 'Stable fallback missing'
+          p.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html releases/index.html version.json
+          git diff --cached --check
+          if ! git diff --cached --quiet; then
+            git commit -m 'site: publish GUI-tested KADR Windows 1.0.48 candidate'
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+          gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
