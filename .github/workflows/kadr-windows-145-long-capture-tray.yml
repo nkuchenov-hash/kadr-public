@@ -16,7 +16,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 75
     env:
-      SOURCE_SHA: 14f86af1fce3937b60393c3d0d29abe303781351
+      SOURCE_SHA: ec81531a6b2bb36742bdc4ce8bbb639168b6a079
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout exact private KADR candidate
@@ -49,7 +49,7 @@ jobs:
         working-directory: source
         shell: pwsh
         run: |
-          flutter test test/screencast_audio_contract_test.dart test/p0_region_video_capture_test.dart test/video_hotkey_contract_test.dart test/version_contract_test.dart test/p0_native_region_capture_test.dart test/manual_scroll_capture_test.dart test/manual_scroll_export_test.dart test/tray_recent_filter_test.dart test/native_history_drag_contract_test.dart test/capture_editor_locked_contract_test.dart test/history_recent_recovery_test.dart test/history_host_sync_test.dart test/p0_tray_hotkey_overlay_test.dart
+          flutter test test/screencast_audio_contract_test.dart test/p0_region_video_capture_test.dart test/video_hotkey_contract_test.dart test/version_contract_test.dart test/p0_native_region_capture_test.dart test/manual_scroll_capture_test.dart test/manual_scroll_export_test.dart test/tray_recent_filter_test.dart test/kadr_self_capture_status_test.dart test/native_history_drag_contract_test.dart test/capture_editor_locked_contract_test.dart test/history_recent_recovery_test.dart test/history_host_sync_test.dart test/p0_tray_hotkey_overlay_test.dart
           if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed' }
           git fetch origin baseline/working-ui-0983ab6:refs/remotes/origin/baseline/working-ui-0983ab6
           if ($LASTEXITCODE -ne 0) { throw 'Cannot fetch baseline' }
@@ -139,7 +139,7 @@ jobs:
         shell: pwsh
         run: |
           $tag = 'kadr-windows-1.0.45-rc'
-          $notes = "KADR 1.0.45 candidate: long captures appear in Recent without a success folder dialog; four scrolling directions, horizontal PNG and landscape PDF, independent recent type filters and no unconditional select-all. Prior tray and screencast corrections retained. Source: $env:SOURCE_SHA. Physical user-PC acceptance remains pending."
+          $notes = "KADR 1.0.45 candidate: long captures appear in Recent without a success folder dialog; four scrolling directions, horizontal PNG and landscape PDF, independent recent type filters and no unconditional select-all. Native group CF_HDROP file drag, direct receiver readiness separated from relay state, Settings/History remain capturable. Prior tray and screencast corrections retained. Source: $env:SOURCE_SHA. Physical user-PC acceptance remains pending."
           gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag KADR-Setup-1.0.45.exe KADR-Setup-1.0.45.sha256 --clobber --repo $env:GITHUB_REPOSITORY
