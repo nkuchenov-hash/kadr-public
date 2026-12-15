@@ -16,7 +16,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 75
     env:
-      SOURCE_SHA: e1fead0dc1671cfbd1a348ce7ef162cb5a01b106
+      SOURCE_SHA: 4a707d70e02427fc130d62073abca9d8e2e7375e
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout exact private KADR candidate
@@ -92,6 +92,13 @@ jobs:
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tool/windows_startup_tray_smoke.ps1 -ReleaseDir $env:KADR_INSTALLED_DIR -TrayCycles 40 -StartupTimeoutSeconds 30 -PopupTimeoutSeconds 10
           if ($LASTEXITCODE -ne 0) { throw 'Installed startup/tray smoke failed' }
+      - name: Retain self-capture evidence even if validation fails
+        if: ${{ always() && env.KADR_INSTALLED_DIR != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: KADR-1.0.48-tray-capture-diagnostics
+          path: ${{ env.KADR_INSTALLED_DIR }}/tray-self-capture-proof/
+          if-no-files-found: warn
       - name: Ensure video inspection tools
         shell: pwsh
         run: |
