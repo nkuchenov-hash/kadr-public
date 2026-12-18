@@ -71,16 +71,25 @@ jobs:
               Get-Content $report | ForEach-Object {
                 try { $event = $_ | ConvertFrom-Json -ErrorAction Stop } catch { return }
                 if ($event.type -eq 'testStart') { $suiteTests[[string]$event.test.id] = $event.test.line }
-                if ($event.type -ne 'error') { return }
+                if ($event.type -notin @('error','print')) { return }
+                $detail = [string]$event.error + "`n" + [string]$event.message + "`n" + [string]$event.stackTrace;
                 $line = $suiteTests[[string]$event.testID]
                 if ($line -is [ValueType]) { Write-Host "Failure fixture: ${leaf}:$line" }
-                foreach ($matchesFound in [regex]::Matches([string]$event.stackTrace, $filePattern)) {
+                foreach ($matchesFound in [regex]::Matches($detail, $filePattern)) {
                   Write-Host ("Assertion location: " + $leaf + ':' + $matchesFound.Groups[1].Value + ':' + $matchesFound.Groups[2].Value)
                 }
-                if ($event.error -match 'RenderFlex overflowed by ([0-9.]+) pixels on the (top|right|bottom|left)') {
+                if ($detail -match 'RenderFlex overflowed by ([0-9.]+) pixels on the (top|right|bottom|left)') {
                   Write-Host ("Layout overflow: " + $Matches[1] + "px " + $Matches[2])
                 }
-                foreach ($item in [regex]::Matches([string]$event.error, '(?m)^\s*(Expected|Actual):\s*<?([0-9]+(?:\.[0-9]+)?|true|false)>?\s*$')) {
+                foreach ($pattern in @(
+                    'RenderFlex|overflowed', 'Scrollbar|ScrollPosition', 'No Material widget',
+                    'LateInitializationError', 'MissingPluginException', 'Could not resolve',
+                    'Failed to load', 'NoSuchMethodError', 'not a subtype', 'Multiple exceptions',
+                    'No element', 'zero widgets', 'exactly one matching candidate', 'hit test',
+                    'Timer is still pending', 'pumpAndSettle timed out', 'not laid out',
+                    'never painted', 'invalid|actual', 'could not find'
+                )) { if ($detail -match $pattern) { Write-Host ("Diagnostic kind: " + $pattern) } }
+                foreach ($item in [regex]::Matches($detail, '(?m)^\s*(Expected|Actual):\s*<?([0-9]+(?:\.[0-9]+)?|true|false)>?\s*$')) {
                   Write-Host ("Numeric/boolean assertion: " + $item.Groups[1].Value + " " + $item.Groups[2].Value)
                 }
               }
