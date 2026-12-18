@@ -1,0 +1,98 @@
+name: KADR Windows 1.0.49 candidate
+on:
+  push:
+    branches: [build/windows-149-candidate]
+    paths:
+      - '.github/workflows/kadr-windows-149-tray-candidate.yml'
+permissions:
+  contents: read
+concurrency:
+  group: kadr-windows-149-candidate
+  cancel-in-progress: false
+jobs:
+  verify-build:
+    runs-on: windows-2022
+    timeout-minutes: 65
+    env:
+      SOURCE_SHA: ce5ffa885c34e4131134d85baf6c8e32d269b685
+    steps:
+      - name: Checkout exact private KADR candidate
+        uses: actions/checkout@v4
+        with:
+          repository: nkuchenov-hash/KADR
+          ref: ${{ env.SOURCE_SHA }}
+          token: ${{ secrets.KADR_PRIVATE_REPO_TOKEN }}
+          persist-credentials: false
+          fetch-depth: 0
+          path: source
+      - name: Configure Flutter Windows
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.9'
+          cache: false
+      - name: Verify candidate source and version
+        shell: pwsh
+        run: |
+          if ((git -C source rev-parse HEAD).Trim() -ne $env:SOURCE_SHA) { throw 'Candidate source verification failed' }
+          if ((Get-Content source/pubspec.yaml -Raw) -notmatch '(?m)^version:\s*1\.0\.49\+49\s*$') { throw 'Candidate version verification failed' }
+      - name: Verify protected capture and UI baselines
+        working-directory: source
+        shell: pwsh
+        run: |
+          git show-ref --verify --quiet refs/remotes/origin/baseline/working-ui-0983ab6
+          if ($LASTEXITCODE -ne 0) { throw 'Accepted baseline reference missing from full checkout' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tool/verify_capture_editor_lock.ps1 *> "$env:RUNNER_TEMP/editor-guard.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Capture editor guard failed' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tool/verify_working_ui_baseline.ps1 *> "$env:RUNNER_TEMP/ui-guard.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Working UI baseline guard failed' }
+      - name: Restore Flutter dependencies and analyze
+        working-directory: source
+        shell: pwsh
+        run: |
+          flutter pub get *> "$env:RUNNER_TEMP/packages.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency restore failed' }
+          flutter analyze --no-fatal-infos --no-fatal-warnings *> "$env:RUNNER_TEMP/analyze.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Flutter analyzer failed' }
+      - name: Focused tray, history, and capture regressions
+        working-directory: source
+        shell: pwsh
+        run: |
+          flutter test test/p0_tray_hotkey_overlay_test.dart test/tray_recent_filter_test.dart test/tray_surface_mount_contract_test.dart test/native_history_drag_contract_test.dart test/version_contract_test.dart test/ui_typography_contract_test.dart test/capture_editor_locked_contract_test.dart test/history_recent_recovery_test.dart test/history_host_sync_test.dart test/p0_native_region_capture_test.dart *> "$env:RUNNER_TEMP/tests.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Focused tray/history/capture regression tests failed' }
+      - name: Build exact Windows release executable
+        working-directory: source
+        shell: pwsh
+        run: |
+          flutter build windows --release "--dart-define=KADR_SOURCE_SHA=$env:SOURCE_SHA" *> "$env:RUNNER_TEMP/build.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows compile failed' }
+          $version = (Get-Item build/windows/x64/runner/Release/kadr.exe).VersionInfo.ProductVersion
+          if ($version -notmatch '^1\.0\.49(?:\+|\.|$)') { throw 'Candidate executable version mismatch' }
+      - name: Package and verify installer
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress *> "$env:RUNNER_TEMP/inno-install.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup unavailable' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" source/installer/kadr.iss *> "$env:RUNNER_TEMP/package.log"
+          if ($LASTEXITCODE -ne 0) { throw 'Installer packaging failed' }
+          $setup = (Resolve-Path source/build/installer/KADR-Setup.exe).Path
+          $target = Join-Path $env:RUNNER_TEMP 'KADR-149-candidate'
+          $p = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$target") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Installer smoke installation failed' }
+          foreach ($file in @('kadr.exe','data/app.so')) {
+            $built = (Get-FileHash (Join-Path source/build/windows/x64/runner/Release $file) -Algorithm SHA256).Hash
+            $installed = (Get-FileHash (Join-Path $target $file) -Algorithm SHA256).Hash
+            if ($built -ne $installed) { throw 'Installed binary checksum mismatch' }
+          }
+          Copy-Item $setup KADR-Setup-1.0.49.exe
+          $hash = (Get-FileHash KADR-Setup-1.0.49.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  KADR-Setup-1.0.49.exe" | Set-Content KADR-Setup-1.0.49.sha256 -Encoding ascii
+          if ((Get-Item KADR-Setup-1.0.49.exe).Length -lt 10000000) { throw 'Installer payload unexpectedly small' }
+          Write-Host "Installer SHA256: $hash"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KADR-Windows-1.0.49-candidate
+          path: |
+            KADR-Setup-1.0.49.exe
+            KADR-Setup-1.0.49.sha256
+          if-no-files-found: error
