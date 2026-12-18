@@ -58,8 +58,25 @@ jobs:
         working-directory: source
         shell: pwsh
         run: |
-          flutter test test/p0_tray_hotkey_overlay_test.dart test/tray_recent_filter_test.dart test/tray_surface_mount_contract_test.dart test/native_history_drag_contract_test.dart test/version_contract_test.dart test/ui_typography_contract_test.dart test/capture_editor_locked_contract_test.dart test/history_recent_recovery_test.dart test/history_host_sync_test.dart test/p0_native_region_capture_test.dart *> "$env:RUNNER_TEMP/tests.log"
-          if ($LASTEXITCODE -ne 0) { throw 'Focused tray/history/capture regression tests failed' }
+          $tests = @('test/p0_tray_hotkey_overlay_test.dart', 'test/tray_recent_filter_test.dart', 'test/tray_surface_mount_contract_test.dart', 'test/native_history_drag_contract_test.dart', 'test/version_contract_test.dart', 'test/ui_typography_contract_test.dart', 'test/capture_editor_locked_contract_test.dart', 'test/history_recent_recovery_test.dart', 'test/history_host_sync_test.dart', 'test/p0_native_region_capture_test.dart')
+          $failed = @()
+          foreach ($test in $tests) {
+            $report = Join-Path $env:RUNNER_TEMP 'tests.jsonl'
+            flutter test --reporter json $test *> $report
+            if ($LASTEXITCODE -ne 0) {
+              $failed += (Split-Path $test -Leaf)
+              Get-Content $report | ForEach-Object {
+                try { $event = $_ | ConvertFrom-Json -ErrorAction Stop } catch { return }
+                if ($event.type -ne 'error') { return }
+                foreach ($line in ($event.error -split "\`n")) {
+                  if ($line -match '^\s*(Expected|Actual):\s*<?([0-9]+(?:\.[0-9]+)?|true|false)>?\s*$') {
+                    Write-Host ("Numeric/boolean assertion: " + $Matches[1] + " " + $Matches[2])
+                  }
+                }
+              }
+            }
+          }
+          if ($failed.Count -gt 0) { throw ("Focused test failures: " + ($failed -join ', ')) }
       - name: Build exact Windows release executable
         working-directory: source
         shell: pwsh
