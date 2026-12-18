@@ -65,13 +65,23 @@ jobs:
             flutter test --reporter json $test *> $report
             if ($LASTEXITCODE -ne 0) {
               $failed += (Split-Path $test -Leaf)
+              $suiteTests = @{}
+              $leaf = Split-Path $test -Leaf
+              $filePattern = [regex]::Escape($leaf) + ':(\d+):(\d+)'
               Get-Content $report | ForEach-Object {
                 try { $event = $_ | ConvertFrom-Json -ErrorAction Stop } catch { return }
+                if ($event.type -eq 'testStart') { $suiteTests[[string]$event.test.id] = $event.test.line }
                 if ($event.type -ne 'error') { return }
-                foreach ($line in ($event.error -split "\`n")) {
-                  if ($line -match '^\s*(Expected|Actual):\s*<?([0-9]+(?:\.[0-9]+)?|true|false)>?\s*$') {
-                    Write-Host ("Numeric/boolean assertion: " + $Matches[1] + " " + $Matches[2])
-                  }
+                $line = $suiteTests[[string]$event.testID]
+                if ($line -is [ValueType]) { Write-Host "Failure fixture: ${leaf}:$line" }
+                foreach ($matchesFound in [regex]::Matches([string]$event.stackTrace, $filePattern)) {
+                  Write-Host ("Assertion location: " + $leaf + ':' + $matchesFound.Groups[1].Value + ':' + $matchesFound.Groups[2].Value)
+                }
+                if ($event.error -match 'RenderFlex overflowed by ([0-9.]+) pixels on the (top|right|bottom|left)') {
+                  Write-Host ("Layout overflow: " + $Matches[1] + "px " + $Matches[2])
+                }
+                foreach ($item in [regex]::Matches([string]$event.error, '(?m)^\s*(Expected|Actual):\s*<?([0-9]+(?:\.[0-9]+)?|true|false)>?\s*$')) {
+                  Write-Host ("Numeric/boolean assertion: " + $item.Groups[1].Value + " " + $item.Groups[2].Value)
                 }
               }
             }
