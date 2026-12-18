@@ -14,7 +14,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 65
     env:
-      SOURCE_SHA: ce5ffa885c34e4131134d85baf6c8e32d269b685
+      SOURCE_SHA: 43d127f451265ce9457533bcd3160213e8c05745
     steps:
       - name: Checkout exact private KADR candidate
         uses: actions/checkout@v4
