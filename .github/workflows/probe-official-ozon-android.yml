@@ -54,13 +54,18 @@ jobs:
           component="$(timeout 15 adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER ru.ozon.app.android | tr -d '\r' | tail -1)"
           [[ "$component" == ru.ozon.app.android/* ]]
           timeout 25 adb shell am start -W -n "$component"
-          sleep 12
+          timeout 25 adb shell am start -W -a android.intent.action.VIEW -d 'https://www.ozon.ru/brand/vilma-galereya-100520374/' -p ru.ozon.app.android
+          sleep 30
           timeout 25 adb shell uiautomator dump /data/local/tmp/ozon-ui.xml >/dev/null
           timeout 15 adb exec-out cat /data/local/tmp/ozon-ui.xml > "$RUNNER_TEMP/ozon-ui.xml"
           python3 - "$RUNNER_TEMP/ozon-ui.xml" <<'PY'
           import sys, xml.etree.ElementTree as ET
           nodes=list(ET.parse(sys.argv[1]).iter('node'))
           visible=' '.join((n.get('text','')+' '+n.get('content-desc','')).lower() for n in nodes)
+          print('visible-node-count=' + str(len(nodes)))
+          print('catalog-brand-visible=' + str('вилма' in visible))
+          print('price-visible=' + str('₽' in visible))
+          print('startup-descriptors=' + str([{"id":n.get("resource-id"), "class":n.get("class"), "text":n.get("text"), "desc":n.get("content-desc")} for n in nodes[:35] if n.get("package") == "ru.ozon.app.android"]))
           for label, terms in [('package-foreground', ()), ('search-visible', ('поиск','искать','найти','search')), ('sign-in-visible', ('войти','sign in')), ('network-error-visible', ('нет интернета','проверьте подключение','недоступно','no internet','не удалось загрузить'))]:
               print(f'{label}={any(n.get("package") == "ru.ozon.app.android" for n in nodes) if not terms else any(t in visible for t in terms)}')
           PY
