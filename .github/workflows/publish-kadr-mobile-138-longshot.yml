@@ -1,0 +1,45 @@
+name: Publish verified KADR Mobile 1.0.38 candidate
+on:
+  push:
+    branches: [ci/kadr-mobile-138-longshot-rc]
+    paths: ['.github/workflows/publish-kadr-mobile-138-longshot.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: '50478786967'
+      BUILD_HEAD: '2daead0886814253a7fdabc86e9bd5766ed506ad'
+      EXPECTED_ARTIFACT_ID: '17305543744'
+      EXPECTED_ARTIFACT_DIGEST: '0fa410c5231ee620c10a6032ab3053f56065450fed4bc164df228572dceb40c7'
+      RELEASE_TARGET: 'e82e621d7e90836c19a05c3910e268fda2dd16ee'
+    steps:
+      - name: Verify the original signed build and publish its unchanged APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          tag=kadr-mobile-1.0.38-longshot-rc
+          gh api "repos/$repo/actions/runs/$RUN_ID" > run.json
+          jq -e --arg sha "$BUILD_HEAD" '.conclusion == "success" and .head_sha == $sha and .event == "push"' run.json >/dev/null
+          gh api "repos/$repo/actions/artifacts/$EXPECTED_ARTIFACT_ID" > artifact.json
+          jq -e --arg id "$RUN_ID" --arg sha "$BUILD_HEAD" --arg digest "sha256:$EXPECTED_ARTIFACT_DIGEST" '.name == "KADR-Mobile-1.0.38-signed" and (.expired | not) and .workflow_run.id == ($id | tonumber) and .workflow_run.head_sha == $sha and .digest == $digest' artifact.json >/dev/null
+          gh api "repos/$repo/actions/artifacts/$EXPECTED_ARTIFACT_ID/zip" > candidate.zip
+          echo "$EXPECTED_ARTIFACT_DIGEST  candidate.zip" | sha256sum --strict -c -
+          mkdir dist
+          unzip -p candidate.zip KADR-Mobile-1.0.38.apk > dist/KADR-Mobile-1.0.38.apk
+          unzip -p candidate.zip SHA256SUMS.txt > dist/SHA256SUMS.txt
+          (cd dist && sha256sum --strict -c SHA256SUMS.txt)
+          cat > notes.md <<'EOF'
+          Android 1.0.38 (versionCode 48), signed release candidate. Long screenshots now join on matching content instead of inserting fixed bars at seams; KADR controls are excluded from capture. The signed artifact has passed the Android build and signing identity checks. Live device acceptance is pending. This does not replace the current stable release.
+          EOF
+          gh release create "$tag" -R "$repo" --target "$RELEASE_TARGET" --prerelease --latest=false --title "KADR Mobile 1.0.38 — Long Capture Candidate" --notes-file notes.md dist/KADR-Mobile-1.0.38.apk dist/SHA256SUMS.txt
+          gh release view "$tag" -R "$repo" --json isPrerelease,assets,url > released.json
+          jq -e '.isPrerelease and any(.assets[]; .name == "KADR-Mobile-1.0.38.apk" and .size == 52081541)' released.json >/dev/null
+          jq -r '.url, (.assets[] | select(.name == "KADR-Mobile-1.0.38.apk") | .url)' released.json
