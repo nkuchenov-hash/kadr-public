@@ -1,0 +1,36 @@
+name: Verify KADR long screenshot on Android emulator
+on:
+  push:
+    branches: [ci/kadr-mobile-longshot-runtime]
+    paths: ['.github/workflows/verify-kadr-mobile-longshot-runtime.yml']
+permissions:
+  contents: read
+jobs:
+  android-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Start a disposable Android 16 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          tools="$sdk/cmdline-tools/latest/bin"
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          image="system-images;android-36;google_apis;x86_64"
+          "$tools/sdkmanager" --install emulator platform-tools 'platforms;android-36' "$image"
+          printf 'no\n' | "$tools/avdmanager" create avd --force -n kadr-smoke -k "$image"
+          "$sdk/emulator/emulator" -avd kadr-smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/kadr-emulator.log" 2>&1 &
+          timeout 210 adb wait-for-device
+          timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          adb shell wm size 720x1280
+          adb shell wm density 320
+          adb shell input keyevent 82
+          adb shell getprop ro.build.version.sdk
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: kadr-runtime-emulator-log
+          path: ${{ runner.temp }}/kadr-emulator.log
+          if-no-files-found: ignore
