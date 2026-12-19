@@ -1,0 +1,110 @@
+name: Compare KADR 1.0.40 and candidate on slow product grid
+on:
+  push:
+    branches: [ci/kadr-mobile-longshot-runtime]
+    paths: ['.github/workflows/verify-kadr-grid-before-after.yml']
+permissions:
+  contents: read
+jobs:
+  android-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [baseline, candidate]
+    steps:
+      - name: Checkout private KADR Android sources
+        uses: actions/checkout@v4
+        with:
+          repository: nkuchenov-hash/KADR
+          ref: 51d2244adebccca10d079a3da67f87c03faf3f71
+          token: ${{ secrets.KADR_PRIVATE_REPO_TOKEN }}
+          persist-credentials: false
+          path: source
+      - name: Checkout fixed historical 1.0.40 source
+        if: matrix.mode == 'baseline'
+        uses: actions/checkout@v4
+        with:
+          repository: nkuchenov-hash/KADR
+          ref: ce8aa82f6c6c730dce93de130770ae641d4e98bf
+          token: ${{ secrets.KADR_PRIVATE_REPO_TOKEN }}
+          persist-credentials: false
+          path: baseline
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Start a disposable Android 16 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          tools="$sdk/cmdline-tools/latest/bin"
+          export PATH="$sdk/platform-tools:$sdk/emulator:$tools:$PATH"
+          printf '%s\n' "$sdk/platform-tools" >> "$GITHUB_PATH"
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          image="system-images;android-36;google_apis;x86_64"
+          "$tools/sdkmanager" --install emulator platform-tools 'platforms;android-36' 'platforms;android-35' 'build-tools;35.0.0' "$image"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/kadr-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$tools/avdmanager" create avd --force -n kadr-smoke -k "$image" -p "$ANDROID_AVD_HOME/kadr-smoke.avd"
+          test -s "$ANDROID_AVD_HOME/kadr-smoke.avd/config.ini"
+          if [ ! -s "$ANDROID_AVD_HOME/kadr-smoke.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-36\n' "$ANDROID_AVD_HOME/kadr-smoke.avd" > "$ANDROID_AVD_HOME/kadr-smoke.ini"
+          fi
+          "$sdk/emulator/emulator" -list-avds | grep -Fx kadr-smoke
+          adb start-server
+          "$sdk/emulator/emulator" -avd kadr-smoke -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -feature -Vulkan -accel on > "$RUNNER_TEMP/kadr-emulator.log" 2>&1 &
+          if ! timeout 180 adb wait-for-device; then adb devices -l; tail -120 "$RUNNER_TEMP/kadr-emulator.log"; exit 1; fi
+          timeout 180 bash -c 'until [ "$(timeout 7 adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          adb shell wm size 720x1280
+          adb shell wm density 320
+          adb shell input keyevent 82
+          adb shell getprop ro.build.version.sdk
+      - name: Verify pinned KADR source and build debug APK
+        working-directory: source/mobile/android
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "51d2244adebccca10d079a3da67f87c03faf3f71"
+          test "$(cat RELEASE_VERSION)" = '1.0.40'
+          chmod +x gradlew
+          ./gradlew --no-daemon --console=plain testDebugUnitTest assembleDebug
+      - name: Assemble historical 1.0.40 debug APK
+        if: matrix.mode == 'baseline'
+        working-directory: baseline/mobile/android
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "ce8aa82f6c6c730dce93de130770ae641d4e98bf"
+          chmod +x gradlew
+          ./gradlew --no-daemon --console=plain assembleDebug
+      - name: Exercise KADR service against the same slowly loading catalog
+        env:
+          SMOKE_MODE: ${{ matrix.mode }}
+        working-directory: source/mobile/android
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/kadr-py"
+          source "$RUNNER_TEMP/kadr-py/bin/activate"
+          python -m pip install Pillow
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          if [[ "$SMOKE_MODE" == baseline ]]; then
+            apk="$GITHUB_WORKSPACE/baseline/mobile/android/$apk"
+          fi
+          bash smoke/longshot-runtime.sh "$apk" "$SMOKE_MODE"
+      - name: Collect emulator diagnostics
+        if: failure()
+        run: |
+          tail -120 "$RUNNER_TEMP/kadr-emulator.log" || true
+          timeout 15 adb logcat -d -t 1200 > "$RUNNER_TEMP/kadr-runtime-logcat.txt" || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: kadr-grid-diagnostics-${{ matrix.mode }}
+          path: |
+            ${{ runner.temp }}/kadr-emulator.log
+            ${{ runner.temp }}/kadr-runtime-logcat.txt
+          if-no-files-found: ignore
