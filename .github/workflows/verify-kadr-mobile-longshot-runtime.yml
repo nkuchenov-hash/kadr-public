@@ -35,7 +35,15 @@ jobs:
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           image="system-images;android-35;google_apis;x86_64"
           "$tools/sdkmanager" --install emulator platform-tools 'platforms;android-36' 'platforms;android-35' 'build-tools;35.0.0' "$image"
-          printf 'no\n' | "$tools/avdmanager" create avd --force -n kadr-smoke -k "$image"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/kadr-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$tools/avdmanager" create avd --force -n kadr-smoke -k "$image" -p "$ANDROID_AVD_HOME/kadr-smoke.avd"
+          test -s "$ANDROID_AVD_HOME/kadr-smoke.avd/config.ini"
+          if [ ! -s "$ANDROID_AVD_HOME/kadr-smoke.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/kadr-smoke.avd" > "$ANDROID_AVD_HOME/kadr-smoke.ini"
+          fi
+          "$sdk/emulator/emulator" -list-avds | grep -Fx kadr-smoke
           adb start-server
           "$sdk/emulator/emulator" -avd kadr-smoke -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -feature -Vulkan -accel on > "$RUNNER_TEMP/kadr-emulator.log" 2>&1 &
           if ! timeout 180 adb wait-for-device; then adb devices -l; tail -120 "$RUNNER_TEMP/kadr-emulator.log"; exit 1; fi
