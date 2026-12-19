@@ -10,16 +10,31 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
+      - name: Checkout private KADR Android sources
+        uses: actions/checkout@v4
+        with:
+          repository: nkuchenov-hash/KADR
+          ref: f180840f0a9476a78bf1a4b4fafc57fe9336516b
+          token: ${{ secrets.KADR_PRIVATE_REPO_TOKEN }}
+          persist-credentials: false
+          path: source
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
       - name: Start a disposable Android 16 emulator
         shell: bash
         run: |
           set -euo pipefail
           sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           tools="$sdk/cmdline-tools/latest/bin"
+          export PATH="$sdk/platform-tools:$sdk/emulator:$tools:$PATH"
+          printf '%s\n' "$sdk/platform-tools" >> "$GITHUB_PATH"
           test -c /dev/kvm
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           image="system-images;android-36;google_apis;x86_64"
-          "$tools/sdkmanager" --install emulator platform-tools 'platforms;android-36' "$image"
+          "$tools/sdkmanager" --install emulator platform-tools 'platforms;android-36' 'platforms;android-35' 'build-tools;35.0.0' "$image"
           printf 'no\n' | "$tools/avdmanager" create avd --force -n kadr-smoke -k "$image"
           "$sdk/emulator/emulator" -avd kadr-smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/kadr-emulator.log" 2>&1 &
           timeout 210 adb wait-for-device
@@ -28,9 +43,30 @@ jobs:
           adb shell wm density 320
           adb shell input keyevent 82
           adb shell getprop ro.build.version.sdk
+      - name: Verify pinned KADR source and build debug APK
+        working-directory: source/mobile/android
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "f180840f0a9476a78bf1a4b4fafc57fe9336516b"
+          test "$(cat RELEASE_VERSION)" = '1.0.40'
+          chmod +x gradlew
+          ./gradlew --no-daemon --console=plain testDebugUnitTest assembleDebug
+      - name: Exercise KADR service against a real scrollable catalog
+        working-directory: source/mobile/android
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/kadr-py"
+          source "$RUNNER_TEMP/kadr-py/bin/activate"
+          python -m pip install Pillow
+          bash smoke/longshot-runtime.sh app/build/outputs/apk/debug/app-debug.apk
+      - name: Collect emulator diagnostics
+        if: failure()
+        run: adb logcat -d -t 1200 > "$RUNNER_TEMP/kadr-runtime-logcat.txt" || true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: kadr-runtime-emulator-log
-          path: ${{ runner.temp }}/kadr-emulator.log
+          path: |
+            ${{ runner.temp }}/kadr-emulator.log
+            ${{ runner.temp }}/kadr-runtime-logcat.txt
           if-no-files-found: ignore
