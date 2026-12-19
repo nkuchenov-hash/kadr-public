@@ -1,0 +1,69 @@
+name: Check official Ozon on disposable Android 16 emulator
+on:
+  push:
+    branches: [ci/kadr-mobile-longshot-runtime]
+    paths: ['.github/workflows/probe-official-ozon-android.yml']
+permissions:
+  contents: read
+jobs:
+  android-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Start a disposable Android 16 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          tools="$sdk/cmdline-tools/latest/bin"
+          export PATH="$sdk/platform-tools:$sdk/emulator:$tools:$PATH"
+          printf '%s\n' "$sdk/platform-tools" >> "$GITHUB_PATH"
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          image="system-images;android-36;google_apis;x86_64"
+          "$tools/sdkmanager" --install emulator platform-tools 'platforms;android-36' 'platforms;android-35' 'build-tools;35.0.0' "$image"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/kadr-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$tools/avdmanager" create avd --force -n kadr-smoke -k "$image" -p "$ANDROID_AVD_HOME/kadr-smoke.avd"
+          test -s "$ANDROID_AVD_HOME/kadr-smoke.avd/config.ini"
+          if [ ! -s "$ANDROID_AVD_HOME/kadr-smoke.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-36\n' "$ANDROID_AVD_HOME/kadr-smoke.avd" > "$ANDROID_AVD_HOME/kadr-smoke.ini"
+          fi
+          "$sdk/emulator/emulator" -list-avds | grep -Fx kadr-smoke
+          adb start-server
+          "$sdk/emulator/emulator" -avd kadr-smoke -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -feature -Vulkan -accel on > "$RUNNER_TEMP/kadr-emulator.log" 2>&1 &
+          if ! timeout 180 adb wait-for-device; then adb devices -l; tail -120 "$RUNNER_TEMP/kadr-emulator.log"; exit 1; fi
+          timeout 180 bash -c 'until [ "$(timeout 7 adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          adb shell wm size 720x1280
+          adb shell wm density 320
+          adb shell input keyevent 82
+          adb shell getprop ro.build.version.sdk
+      - name: Check official Ozon package and anonymous launch
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          apk="$RUNNER_TEMP/ozon-official.apk"
+          curl --proto '=https' --proto-redir '=https' -fLsS --max-time 150 -o "$apk" 'https://ir.ozone.ru/s3/release-app/ozonapp_android/stable.apk'
+          "$sdk/build-tools/35.0.0/apksigner" verify "$apk"
+          "$sdk/build-tools/35.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/ozon-package.txt"
+          grep "^package: name='ru.ozon.app.android'" "$RUNNER_TEMP/ozon-package.txt"
+          grep "^native-code:" "$RUNNER_TEMP/ozon-package.txt" || true
+          adb install "$apk"
+          component="$(timeout 15 adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER ru.ozon.app.android | tr -d '\r' | tail -1)"
+          [[ "$component" == ru.ozon.app.android/* ]]
+          timeout 25 adb shell am start -W -n "$component"
+          sleep 12
+          timeout 25 adb shell uiautomator dump /data/local/tmp/ozon-ui.xml >/dev/null
+          timeout 15 adb exec-out cat /data/local/tmp/ozon-ui.xml > "$RUNNER_TEMP/ozon-ui.xml"
+          python3 - "$RUNNER_TEMP/ozon-ui.xml" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          nodes=list(ET.parse(sys.argv[1]).iter('node'))
+          visible=' '.join((n.get('text','')+' '+n.get('content-desc','')).lower() for n in nodes)
+          for label, terms in [('package-foreground', ()), ('search-visible', ('поиск','искать','найти','search')), ('sign-in-visible', ('войти','sign in')), ('network-error-visible', ('нет интернета','проверьте подключение','недоступно','no internet','не удалось загрузить'))]:
+              print(f'{label}={any(n.get("package") == "ru.ozon.app.android" for n in nodes) if not terms else any(t in visible for t in terms)}')
+          PY
+      - name: Emit emulator startup diagnostics on failure
+        if: failure()
+        run: tail -100 "$RUNNER_TEMP/kadr-emulator.log" || true
