@@ -23,7 +23,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Start a disposable Android 16 emulator
+      - name: Start a disposable Android 15 emulator
         shell: bash
         run: |
           set -euo pipefail
@@ -33,12 +33,13 @@ jobs:
           printf '%s\n' "$sdk/platform-tools" >> "$GITHUB_PATH"
           test -c /dev/kvm
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          image="system-images;android-36;google_apis;x86_64"
+          image="system-images;android-35;google_apis;x86_64"
           "$tools/sdkmanager" --install emulator platform-tools 'platforms;android-36' 'platforms;android-35' 'build-tools;35.0.0' "$image"
           printf 'no\n' | "$tools/avdmanager" create avd --force -n kadr-smoke -k "$image"
-          "$sdk/emulator/emulator" -avd kadr-smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/kadr-emulator.log" 2>&1 &
-          timeout 210 adb wait-for-device
-          timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          adb start-server
+          "$sdk/emulator/emulator" -avd kadr-smoke -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -feature -Vulkan -accel on > "$RUNNER_TEMP/kadr-emulator.log" 2>&1 &
+          if ! timeout 180 adb wait-for-device; then adb devices -l; tail -120 "$RUNNER_TEMP/kadr-emulator.log"; exit 1; fi
+          timeout 180 bash -c 'until [ "$(timeout 7 adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
           adb shell wm size 720x1280
           adb shell wm density 320
           adb shell input keyevent 82
@@ -61,7 +62,9 @@ jobs:
           bash smoke/longshot-runtime.sh app/build/outputs/apk/debug/app-debug.apk
       - name: Collect emulator diagnostics
         if: failure()
-        run: adb logcat -d -t 1200 > "$RUNNER_TEMP/kadr-runtime-logcat.txt" || true
+        run: |
+          tail -120 "$RUNNER_TEMP/kadr-emulator.log" || true
+          timeout 15 adb logcat -d -t 1200 > "$RUNNER_TEMP/kadr-runtime-logcat.txt" || true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
