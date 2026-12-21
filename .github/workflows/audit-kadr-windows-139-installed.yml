@@ -51,14 +51,20 @@ jobs:
           $nl = [string][char]10
           # Old 1.0.39 has untitled border/capsule HWNDs; positive dimensions identify the old interactive capsule.
           $script = $script.Replace('if(name.ToString()!=cls) return true;', 'if(name.ToString()!=cls) return true; if(cls=="KADR_RECORDING_OVERLAY") { RECT r; if(!GetWindowRect(hwnd,out r)||r.Right-r.Left!=418||r.Bottom-r.Top!=42) return true; }')
-          $script = $script.Replace("return (Get-Capsule 'ready' 20)", "return (Wait-Window 'KADR_RECORDING_OVERLAY' '' 20)")
+          $script = $script.Replace("return (Get-Capsule 'ready' 20)", @'
+            Start-Sleep -Milliseconds 250
+            [KadrVideoUi]::keybd_event(0x0D,0,0,[UIntPtr]::Zero)
+            [KadrVideoUi]::keybd_event(0x0D,0,2,[UIntPtr]::Zero)
+            return (Wait-Window 'KADR_RECORDING_OVERLAY' '' 20)
+          '@
+          )
           $oldStart = $script.IndexOf('  $before=@(Videos).Count')
           $oldEnd = $script.IndexOf('  Test-Compression' + $nl + '} catch {', $oldStart)
           if ($oldStart -lt 0 -or $oldEnd -lt $oldStart) { throw 'Unexpected test script layout' }
           $legacy = @'
             $before=@(Videos).Count
             $pill=Select-Region
-            Write-Host 'LEGACY_GUI_AUTO_START_AFTER_SELECTION'
+            Write-Host 'LEGACY_GUI_START_AFTER_REGION_ENTER'
             Start-Sleep -Seconds 3
             Click-Capsule $pill 382
             $end=(Get-Date).AddSeconds(15)
