@@ -1,0 +1,191 @@
+name: Audit exact KADR installers - native drag to external window
+on:
+  push:
+    branches: [audit/windows-tray-drop-20261221]
+    paths: [.github/workflows/audit-windows-kadr-drag.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installed-drag:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.0.48', '1.0.49']
+    env:
+      AUDIT_VERSION: ${{ matrix.version }}
+    steps:
+      - name: Fetch and verify exact installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:AUDIT_VERSION -eq '1.0.48') {
+            $url = 'https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-windows-1.0.48-rc/KADR-Setup-1.0.48.exe'
+            curl.exe --fail --location --retry 3 $url -o setup.exe
+            if ($LASTEXITCODE) { throw 'Public installer download failed' }
+            $expected = '161f2a3ca87972da96d1b001ec62b4a464292abcf73b8c39d245f77f5a807aaf'
+          } else {
+            gh api repos/nkuchenov-hash/kadr-public/actions/artifacts/17245864875/zip --output artifact.zip
+            if ($LASTEXITCODE -or !(Test-Path artifact.zip)) {
+              curl.exe --fail --location --retry 3 -H "Authorization: Bearer $env:GH_TOKEN" 'https://api.github.com/repos/nkuchenov-hash/kadr-public/actions/artifacts/17245864875/zip' -o artifact.zip
+              if ($LASTEXITCODE) { throw 'Pinned run 50341736275 artifact download failed' }
+            }
+            if ((Get-FileHash artifact.zip).Hash -ne '15a6d246804d4c916e63ff021a498aae6032b8a04e9dadb879e2b93963d56e64') { throw 'Pinned artifact digest mismatch' }
+            Expand-Archive artifact.zip -DestinationPath unpack
+            Copy-Item unpack/KADR-Setup-1.0.49.exe setup.exe
+            $expected = (Get-Content unpack/KADR-Setup-1.0.49.sha256).Split()[0]
+          }
+          $actual = (Get-FileHash setup.exe).Hash
+          if ($actual -ne $expected) { throw 'Installer digest mismatch' }
+          Write-Host "INSTALLER_VERIFIED version=$env:AUDIT_VERSION sha256=$actual"
+          $dest = "$env:RUNNER_TEMP\KadrDragInstalled"
+          $setup = (Resolve-Path setup.exe).Path
+          $p = Start-Process $setup -Wait -PassThru -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$dest`"")
+          if ($p.ExitCode -ne 0) { throw "Installer exit $($p.ExitCode)" }
+          $v = (Get-Item "$dest/kadr.exe").VersionInfo.ProductVersion
+          if (!$v.StartsWith($env:AUDIT_VERSION)) { throw "Installed EXE version mismatch: $v" }
+          Get-Process kadr -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Drag a real tray row onto a separate Windows FileDrop target
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class AuditUI {
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left,Top,Right,Bottom; }
+            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out RECT r);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
+            [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c,string t);
+            [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,IntPtr wp,IntPtr lp,uint flags,uint timeout,out IntPtr reply);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr ext);
+            public static void Left(bool pressed) { mouse_event(pressed ? 2u:4u,0,0,0,UIntPtr.Zero); }
+          }
+          '@
+          [void][AuditUI]::SetProcessDPIAware()
+          $temp = $env:RUNNER_TEMP
+          $targetTitle = 'KADR External OLE Acceptance Target'
+          $env:KADR_DROP_LOG = "$temp/kadr-drop.txt"
+          $env:KADR_ENTER_LOG = "$temp/kadr-enter.txt"
+          @'
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $form = New-Object Windows.Forms.Form
+          $form.Text = 'KADR External OLE Acceptance Target'
+          $form.StartPosition = 'Manual'
+          $form.Location = New-Object Drawing.Point(30,40)
+          $form.ClientSize = New-Object Drawing.Size(240,130)
+          $form.BackColor = [Drawing.Color]::SteelBlue
+          $form.AllowDrop = $true
+          $form.Add_DragEnter({
+            if ($_.Data.GetDataPresent([Windows.Forms.DataFormats]::FileDrop)) {
+              $_.Effect = [Windows.Forms.DragDropEffects]::Copy
+              [IO.File]::WriteAllText($env:KADR_ENTER_LOG,'FileDrop') 
+            }
+          })
+          $form.Add_DragDrop({
+            $paths = [string[]]$_.Data.GetData([Windows.Forms.DataFormats]::FileDrop)
+            [IO.File]::WriteAllLines($env:KADR_DROP_LOG,$paths)
+          })
+          [Windows.Forms.Application]::Run($form)
+          '@ | Set-Content "$temp/ole-target.ps1"
+          $receiver = Start-Process powershell.exe -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-STA','-File',"`"$temp/ole-target.ps1`"")
+          $seedDir = "$env:LOCALAPPDATA/KADR/Recovered"
+          New-Item -ItemType Directory -Force $seedDir | Out-Null
+          $seed = Join-Path (Resolve-Path $seedDir).Path 'KADR_Tray_Drag_One.png'
+          $picture = New-Object Drawing.Bitmap(96,48)
+          $g = [Drawing.Graphics]::FromImage($picture)
+          $g.Clear([Drawing.Color]::Magenta)
+          $picture.Save($seed,[Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose();$picture.Dispose()
+          $exe = "$temp/KadrDragInstalled/kadr.exe"
+          $proc = Start-Process $exe -ArgumentList '--startup' -PassThru -WorkingDirectory (Split-Path $exe)
+          try {
+            $broker = [IntPtr]::Zero
+            $ready = $false
+            for($i=0;$i -lt 120;$i++){
+              $broker=[AuditUI]::FindWindow('FLUTTER_RUNNER_WIN32_WINDOW',$null)
+              $reply=[IntPtr]::Zero
+              if ($broker -ne [IntPtr]::Zero -and [AuditUI]::SendMessageTimeout($broker,[uint32](0x8000+0x4C),[IntPtr]::Zero,[IntPtr]::Zero,2,500,[ref]$reply) -ne [IntPtr]::Zero -and $reply.ToInt64() -eq 1){ $ready=$true;break }
+              Start-Sleep -Milliseconds 250
+            }
+            if(!$ready){ throw 'Installed KADR bootstrap did not finish' }
+            $target=[AuditUI]::FindWindow($null,$targetTitle)
+            if ($target -eq [IntPtr]::Zero){throw 'External OLE target not ready'}
+            $tr=New-Object AuditUI+RECT
+            [void][AuditUI]::GetWindowRect($target,[ref]$tr)
+            $tx=[int](($tr.Left+$tr.Right)/2);$ty=[int](($tr.Top+$tr.Bottom)/2)
+            function Open-AuditTray {
+              $ack=[IntPtr]::Zero
+              if ([AuditUI]::SendMessageTimeout($broker,[uint32](0x8000+0x4B),[IntPtr]::Zero,[IntPtr]::Zero,3,2000,[ref]$ack) -eq [IntPtr]::Zero -or $ack.ToInt64() -ne 1){throw 'Real tray broker did not acknowledge'}
+              for($j=0;$j -lt 80;$j++){
+                $w=[AuditUI]::FindWindow('KADR_TRAY_POPUP_HOST',$null)
+                if($w -ne [IntPtr]::Zero -and [AuditUI]::IsWindowVisible($w)){return $w}
+                Start-Sleep -Milliseconds 100
+              }
+              throw 'Installed tray not visible'
+            }
+            $tray=Open-AuditTray
+            Start-Sleep -Seconds 2
+            $r=New-Object AuditUI+RECT
+            [void][AuditUI]::GetWindowRect($tray,[ref]$r)
+            if(($tx -ge $r.Left) -and ($tx -lt $r.Right) -and ($ty -ge $r.Top) -and ($ty -lt $r.Bottom)){throw 'Invalid fixture: target overlaps tray'}
+            $width=$r.Right-$r.Left;$height=$r.Bottom-$r.Top
+            $image=New-Object Drawing.Bitmap($width,$height)
+            $gfx=[Drawing.Graphics]::FromImage($image)
+            $gfx.CopyFromScreen($r.Left,$r.Top,0,0,$image.Size)
+            $image.Save("$temp/kadr-real-tray.png",[Drawing.Imaging.ImageFormat]::Png)
+            $gfx.Dispose()
+            $startX=0;$startY=0;$count=0
+            for($y=55;$y -lt [Math]::Min(270,$height);$y++){
+              for($x=8;$x -lt [Math]::Min(210,$width);$x++){
+                $c=$image.GetPixel($x,$y)
+                if($c.R -gt 230 -and $c.B -gt 230 -and $c.G -lt 32){
+                  $startX+=$x;$startY+=$y;$count++
+                }
+              }
+            }
+            $image.Dispose()
+            if($count -lt 50){throw "Known synthetic PNG was not visibly displayed in tray: matched_pixels=$count"}
+            $sx=$r.Left+[int]($startX/$count);$sy=$r.Top+[int]($startY/$count)
+            Write-Host "TRAY_FIXTURE_VISIBLE pixels=$count source=$sx,$sy target=$tx,$ty"
+            [void][AuditUI]::SetCursorPos($sx,$sy)
+            Start-Sleep -Milliseconds 180
+            [AuditUI]::Left($true)
+            try {
+              [void][AuditUI]::SetCursorPos($sx+24,$sy)
+              Start-Sleep -Milliseconds 160
+              [void][AuditUI]::SetCursorPos($sx+46,$sy)
+              Start-Sleep -Milliseconds 300
+              for($j=1;$j -le 15;$j++){
+                $ix=[int]($sx+46+($tx-$sx-46)*$j/15)
+                $iy=[int]($sy+($ty-$sy)*$j/15)
+                [void][AuditUI]::SetCursorPos($ix,$iy)
+                Start-Sleep -Milliseconds 45
+              }
+              Start-Sleep -Milliseconds 450
+            } finally { [AuditUI]::Left($false) }
+            for($i=0;$i -lt 50 -and !(Test-Path $env:KADR_DROP_LOG);$i++){ Start-Sleep -Milliseconds 100 }
+            if(!(Test-Path $env:KADR_DROP_LOG)){throw "No FileDrop delivered to independent WinForms target; DragEnter observed=$(Test-Path $env:KADR_ENTER_LOG)"}
+            $paths=@(Get-Content $env:KADR_DROP_LOG)
+            if($paths.Count -ne 1 -or $paths[0] -ne $seed){throw "Unexpected real FileDrop paths: $paths"}
+            Write-Host "ACTUAL_NATIVE_EXTERNAL_DROP_PASS paths=$($paths.Count) file=KADR_Tray_Drag_One.png"
+          } finally {
+            if(!$proc.HasExited){Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue}
+            if(!$receiver.HasExited){Stop-Process -Id $receiver.Id -Force -ErrorAction SilentlyContinue}
+          }
+      - name: Keep safe fixture evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tray-drag-evidence-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/kadr-real-tray.png
+            ${{ runner.temp }}/kadr-drop.txt
+            ${{ runner.temp }}/kadr-enter.txt
