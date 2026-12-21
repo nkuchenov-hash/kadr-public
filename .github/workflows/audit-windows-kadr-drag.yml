@@ -89,29 +89,38 @@ jobs:
           $temp = $env:RUNNER_TEMP
           $targetTitle = 'KADR External OLE Acceptance Target'
           $env:KADR_DROP_LOG = "$temp/kadr-drop.txt"
+          $env:KADR_READY_LOG = "$temp/kadr-target-hwnd.txt"
           $env:KADR_ENTER_LOG = "$temp/kadr-enter.txt"
           @'
-          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
           $form = New-Object Windows.Forms.Form
           $form.Text = 'KADR External OLE Acceptance Target'
           $form.StartPosition = 'Manual'
-          $form.Location = New-Object Drawing.Point(30,40)
-          $form.ClientSize = New-Object Drawing.Size(240,130)
+          $form.Location = [Drawing.Point]::new(30,40)
+          $form.ClientSize = [Drawing.Size]::new(240,130)
           $form.BackColor = [Drawing.Color]::SteelBlue
           $form.AllowDrop = $true
           $form.Add_DragEnter({
-            if ($_.Data.GetDataPresent([Windows.Forms.DataFormats]::FileDrop)) {
-              $_.Effect = [Windows.Forms.DragDropEffects]::Copy
+            param($sender,$eventArgs)
+            if ($eventArgs.Data.GetDataPresent([Windows.Forms.DataFormats]::FileDrop)) {
+              $eventArgs.Effect = [Windows.Forms.DragDropEffects]::Copy
               [IO.File]::WriteAllText($env:KADR_ENTER_LOG,'FileDrop') 
             }
           })
           $form.Add_DragDrop({
-            $paths = [string[]]$_.Data.GetData([Windows.Forms.DataFormats]::FileDrop)
+            param($sender,$eventArgs)
+            $paths = [string[]]$eventArgs.Data.GetData([Windows.Forms.DataFormats]::FileDrop)
             [IO.File]::WriteAllLines($env:KADR_DROP_LOG,$paths)
+          })
+          $form.Add_Shown({
+            param($sender,$eventArgs)
+            [IO.File]::WriteAllText($env:KADR_READY_LOG,$sender.Handle.ToInt64().ToString())
           })
           [Windows.Forms.Application]::Run($form)
           '@ | Set-Content "$temp/ole-target.ps1"
-          $receiver = Start-Process powershell.exe -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-STA','-File',"`"$temp/ole-target.ps1`"")
+          $receiver = Start-Process powershell.exe -PassThru -ArgumentList "-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$temp/ole-target.ps1`"" -RedirectStandardOutput "$temp/kadr-target-stdout.txt" -RedirectStandardError "$temp/kadr-target-stderr.txt"
           $seedDir = "$env:LOCALAPPDATA/KADR/Recovered"
           New-Item -ItemType Directory -Force $seedDir | Out-Null
           $seed = Join-Path (Resolve-Path $seedDir).Path 'KADR_Tray_Drag_One.png'
@@ -138,8 +147,12 @@ jobs:
               if(Test-Path $log){ Get-Content $log -Tail 35 | Write-Host }
               throw 'Installed KADR bootstrap did not finish'
             }
-            $target=[AuditUI]::FindTitle($targetTitle)
-            if ($target -eq [IntPtr]::Zero){throw 'External OLE target not ready'}
+            for($i=0;$i -lt 80 -and !(Test-Path $env:KADR_READY_LOG);$i++){ Start-Sleep -Milliseconds 100 }
+            if(!(Test-Path $env:KADR_READY_LOG)){
+              Get-Content "$temp/kadr-target-stderr.txt","$temp/kadr-target-stdout.txt" -ErrorAction SilentlyContinue | Write-Host
+              throw 'External OLE target not ready'
+            }
+            $target=[IntPtr]([long](Get-Content $env:KADR_READY_LOG -Raw))
             $tr=New-Object AuditUI+RECT
             [void][AuditUI]::GetWindowRect($target,[ref]$tr)
             $tx=[int](($tr.Left+$tr.Right)/2);$ty=[int](($tr.Top+$tr.Bottom)/2)
@@ -211,3 +224,4 @@ jobs:
             ${{ runner.temp }}/kadr-real-tray.png
             ${{ runner.temp }}/kadr-drop.txt
             ${{ runner.temp }}/kadr-enter.txt
+            ${{ runner.temp }}/kadr-target-stderr.txt
