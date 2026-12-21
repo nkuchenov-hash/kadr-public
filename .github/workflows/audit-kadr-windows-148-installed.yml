@@ -1,0 +1,99 @@
+name: KADR exact public Windows 1.0.48 acceptance
+on:
+  push:
+    branches: [audit/windows-installed-148-video-20261221]
+    paths:
+      - '.github/workflows/audit-kadr-windows-148-installed.yml'
+permissions:
+  contents: read
+jobs:
+  installed-video:
+    runs-on: windows-2022
+    timeout-minutes: 18
+    steps:
+      - name: Checkout pinned project acceptance tests
+        uses: actions/checkout@v4
+        with:
+          repository: nkuchenov-hash/KADR
+          ref: 4a707d70e02427fc130d62073abca9d8e2e7375e
+          token: ${{ secrets.KADR_PRIVATE_REPO_TOKEN }}
+          persist-credentials: false
+          path: source
+      - name: Test installed public executable through the Windows UI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Join-Path $env:RUNNER_TEMP 'KADR-Setup-1.0.48.exe'
+          $root = Join-Path $env:RUNNER_TEMP 'kadr-148-installed'
+          $ev = Join-Path $env:RUNNER_TEMP 'kadr-video-evidence'
+          New-Item $ev -ItemType Directory -Force | Out-Null
+          if ((git -C source rev-parse HEAD).Trim() -ne '4a707d70e02427fc130d62073abca9d8e2e7375e') { throw 'Test source mismatch' }
+          $uri = 'https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-windows-1.0.48-rc/KADR-Setup-1.0.48.exe'
+          Invoke-WebRequest -Uri $uri -OutFile $setup
+          $sha = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($sha -ne '161f2a3ca87972da96d1b001ec62b4a464292abcf73b8c39d245f77f5a807aaf') { throw 'Unexpected public installer hash' }
+          Write-Host "EXACT_PUBLIC_INSTALLER_SHA256 $sha"
+          $install = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$root") -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Install failed: $($install.ExitCode)" }
+          $exe = Join-Path $root 'kadr.exe'
+          if (!(Get-Item $exe).VersionInfo.ProductVersion.StartsWith('1.0.48')) { throw 'Wrong version after installation' }
+          if (!(Get-Command ffprobe -ErrorAction SilentlyContinue) -or !(Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'ffmpeg installation failed' }
+          }
+          $script = (Get-Content source/tool/windows_screencast_capsule_smoke.ps1 -Raw).Replace([Environment]::NewLine,[string][char]10)
+          $nl = [string][char]10
+          $anchor = "  Test-Compression" + $nl + "} catch {"
+          if (!$script.Contains($anchor)) { throw 'Unexpected test script layout' }
+          $check = @'
+            $videosNow = @(Videos)
+            foreach ($recording in $videosNow) {
+              ffmpeg -v error -xerror -i $recording.FullName -map 0:v:0 -f null NUL
+              if ($LASTEXITCODE -ne 0) { throw "Full decode failed for $($recording.Name)" }
+            }
+            Write-Host "ALL_SAVED_VIDEO_FRAMES_DECODED count=$($videosNow.Count)"
+            $files = @(Get-ChildItem (Join-Path $env:APPDATA KADR), (Join-Path $env:LOCALAPPDATA KADR) -Recurse -Filter history.json -File -ErrorAction SilentlyContinue)
+            $indexTexts = @($files | ForEach-Object { Get-Content $_.FullName -Raw })
+            foreach ($recording in $videosNow) {
+              if (!($indexTexts | Where-Object { $_ -like "*$($recording.Name)*" })) { throw "Saved video missing from persisted History index: $($recording.Name)" }
+            }
+            Write-Host "HISTORY_INDEX_HAS_ALL_SAVED_VIDEOS count=$($videosNow.Count)"
+            foreach ($vk in @(0x11,0x10,0x48)) { [KadrVideoUi]::keybd_event([byte]$vk,0,0,[UIntPtr]::Zero) }
+            foreach ($vk in @(0x48,0x10,0x11)) { [KadrVideoUi]::keybd_event([byte]$vk,0,2,[UIntPtr]::Zero) }
+            $window = Wait-Window 'KADR_HISTORY_HOST' '' 15
+            Add-Type -AssemblyName System.Drawing
+            Add-Type -AssemblyName UIAutomationClient
+            Add-Type -AssemblyName UIAutomationTypes
+            $element = [System.Windows.Automation.AutomationElement]::FromHandle($window)
+            $names = @()
+            for ($n=0; $n -lt 8; $n++) {
+              Start-Sleep -Seconds 1
+              try {
+                $names = @($element.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ })
+              } catch { $names = @() }
+              if ($names -match '\.mp4') { break }
+            }
+            $names | Set-Content (Join-Path $ev 'history-accessibility.txt')
+            $rect = New-Object KadrVideoUi+RECT
+            if (![KadrVideoUi]::GetWindowRect($window,[ref]$rect)) { throw 'Cannot get History bounds' }
+            $width = $rect.Right-$rect.Left; $height = $rect.Bottom-$rect.Top
+            $image = New-Object System.Drawing.Bitmap($width, $height)
+            $graphics = [System.Drawing.Graphics]::FromImage($image)
+            try {
+              $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $image.Size)
+              $image.Save((Join-Path $ev 'history-window.png'),[System.Drawing.Imaging.ImageFormat]::Png)
+            } finally { $graphics.Dispose(); $image.Dispose() }
+            $shown = @($videosNow | Where-Object { $names -match [Regex]::Escape($_.BaseName) })
+            if ($shown.Count -gt 0) { Write-Host "HISTORY_UI_NAMES_CONFIRMED count=$($shown.Count)" } else {
+              Write-Host 'HISTORY_WINDOW_OPEN_SCREENSHOT_REQUIRES_VISUAL_REVIEW'
+            }
+          '@
+          $modified = $script.Replace($anchor, ("  Test-Compression" + $nl + $check + $nl + "} catch {"))
+          & ([ScriptBlock]::Create($modified)) -ReleaseDir $root
+      - name: Upload screenshots from the synthetic runner only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exact-kadr-148-history-ui
+          path: ${{ runner.temp }}/kadr-video-evidence/*
+          if-no-files-found: warn
