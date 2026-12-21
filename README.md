@@ -14,17 +14,11 @@ This repository is the canonical public distribution layer for KADR / КАДР.
 
 The private KADR application source, signing material, internal architecture, private CI implementation, credentials, and development-only files remain in the private `nkuchenov-hash/KADR` repository.
 
-## Current link-provenance caveat (2026-10-17)
-
-The live source `index.html` currently references **separate** `windows-latest` and `android-latest` release tags. This does not by itself verify that the installers are a compatible matched pair. The matched-pair release policy below remains the *intended requirement* and must be proven from release metadata and the private integrated workflow before compatibility is promised. The site also exposes a separate `macos-preview` download through `assets/site.js`. See `docs/DOCUMENTATION_PARITY_2026-10-17.md`.
-
 ## Distribution rule
 
-The required release policy is to publish a compatible Windows installer and Android APK built from a validated private **Integrated Release** workflow. **Current live site links reference separate latest release tags**, so a matched pair must be verified from build metadata before compatibility is claimed. The site Download buttons reference these GitHub Release assets:
+The official download page links to versioned GitHub Release assets listed with their checksums and source commits in `version.json`. The current stable Windows release is offered separately from the newer Windows and Android release candidates. The site also offers a separate macOS preview through `assets/site.js`.
 
-- `KADR-Setup.exe`
-- `KADR-Mobile.apk`
-- `SHA256SUMS.txt`
+A stable matched Windows/Android pair requires validation through the private **Integrated Release** workflow. Independently built candidates must not be presented as a validated pair or promoted to stable based only on build success.
 
 Old public releases remain versioned in GitHub Releases for traceability.
 

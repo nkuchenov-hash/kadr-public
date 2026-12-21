@@ -18,21 +18,23 @@
     "version_location": "Settings > About and tray"
   },
   "android": {
-    "version": "1.0.37",
-    "build": 47,
-    "download_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-mobile-1.0.37-transfer-status-rc/KADR-Mobile-1.0.37.apk",
-    "filename": "KADR-Mobile-1.0.37.apk",
+    "version": "1.0.42",
+    "build": 52,
+    "download_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-mobile-1.0.42-chat-rc/KADR-Mobile-1.0.42.apk",
+    "filename": "KADR-Mobile-1.0.42.apk",
     "version_location": "Settings > bottom",
-    "checksum_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-mobile-1.0.37-transfer-status-rc/SHA256SUMS.txt",
-    "release_date": "2026-12-11",
-    "source_commit": "8a930fc32fa2ebc29a56fdfa434ecfd63715d7f5",
-    "verification_run": "https://github.com/nkuchenov-hash/kadr-public/actions/runs/48796163305",
+    "checksum_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-mobile-1.0.42-chat-rc/SHA256SUMS.txt",
+    "release_date": "2026-12-19",
+    "source_commit": "746607a86a2dcecf2dfe914c968d6f20565f7c81",
+    "verification_run": "https://github.com/nkuchenov-hash/kadr-public/actions/runs/50515431515",
     "physical_phone_to_pc_delivery": "not_verified",
-    "size_bytes": 52081541,
+    "size_bytes": 52081537,
     "physical_android_16_acceptance": "not_verified",
+    "android_16_emulator_long_capture": "passed_on_debug_build_from_same_source",
+    "signed_release_apk": "metadata_and_certificate_verified",
     "release_status": "release_candidate",
-    "release_url": "https://github.com/nkuchenov-hash/kadr-public/releases/tag/kadr-mobile-1.0.37-transfer-status-rc",
-    "sha256": "8dd5f2c4cef96e623e28dd33522b9a48a601e8c75a29413fcb03ea27d5678d58"
+    "release_url": "https://github.com/nkuchenov-hash/kadr-public/releases/tag/kadr-mobile-1.0.42-chat-rc",
+    "sha256": "8ee83cdaca4e1a2d66f8d4ffa4fedd9261cf279f6b0b46cda6d4d861c17ae241"
   },
   "validation": {
     "windows_ci": "passed",
@@ -97,5 +99,22 @@
       "installed_tray_self_capture_pixel_match": "passed_on_windows_runner",
       "equal_phone_pc_list_bounds": "passed"
     }
+  },
+  "android_previous_candidate": {
+    "version": "1.0.37",
+    "build": 47,
+    "download_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-mobile-1.0.37-transfer-status-rc/KADR-Mobile-1.0.37.apk",
+    "filename": "KADR-Mobile-1.0.37.apk",
+    "version_location": "Settings > bottom",
+    "checksum_url": "https://github.com/nkuchenov-hash/kadr-public/releases/download/kadr-mobile-1.0.37-transfer-status-rc/SHA256SUMS.txt",
+    "release_date": "2026-12-11",
+    "source_commit": "8a930fc32fa2ebc29a56fdfa434ecfd63715d7f5",
+    "verification_run": "https://github.com/nkuchenov-hash/kadr-public/actions/runs/48796163305",
+    "physical_phone_to_pc_delivery": "not_verified",
+    "size_bytes": 52081541,
+    "physical_android_16_acceptance": "not_verified",
+    "release_status": "release_candidate",
+    "release_url": "https://github.com/nkuchenov-hash/kadr-public/releases/tag/kadr-mobile-1.0.37-transfer-status-rc",
+    "sha256": "8dd5f2c4cef96e623e28dd33522b9a48a601e8c75a29413fcb03ea27d5678d58"
   }
 }
