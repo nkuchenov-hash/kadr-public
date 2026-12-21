@@ -41,8 +41,42 @@ jobs:
             choco install ffmpeg --yes --no-progress
             if ($LASTEXITCODE -ne 0) { throw 'ffmpeg installation failed' }
           }
+          # Windows-hosted CI has no verified physical microphone. Use the supported silent-recording preference only for this fresh test profile.
+          $settingsFixture = @{ 'flutter.kadr_settings' = (@{videoMicrophone=$false;videoDesktopAudio=$false;videoAiPackage=$false} | ConvertTo-Json -Compress) } | ConvertTo-Json -Compress
+          foreach($prefsDir in @((Join-Path $env:APPDATA 'KADR\KADR'),(Join-Path $env:APPDATA 'KADR'),(Join-Path $env:LOCALAPPDATA 'KADR\KADR'),(Join-Path $env:LOCALAPPDATA 'KADR'))) {
+            New-Item $prefsDir -ItemType Directory -Force | Out-Null
+            $settingsFixture | Set-Content (Join-Path $prefsDir 'shared_preferences.json') -Encoding utf8
+          }
           $script = (Get-Content source/tool/windows_screencast_capsule_smoke.ps1 -Raw).Replace([Environment]::NewLine,[string][char]10)
           $nl = [string][char]10
+          # Old 1.0.39 has untitled border/capsule HWNDs; positive dimensions identify the old interactive capsule.
+          $script = $script.Replace('if(name.ToString()!=cls) return true;', 'if(name.ToString()!=cls) return true; if(cls=="KADR_RECORDING_OVERLAY") { RECT r; if(!GetWindowRect(hwnd,out r)||r.Right-r.Left!=418||r.Bottom-r.Top!=42) return true; }')
+          $script = $script.Replace("return (Get-Capsule 'ready' 20)", "return (Wait-Window 'KADR_RECORDING_OVERLAY' '' 20)")
+          $oldStart = $script.IndexOf('  $before=@(Videos).Count')
+          $oldEnd = $script.IndexOf('  Test-Compression' + $nl + '} catch {', $oldStart)
+          if ($oldStart -lt 0 -or $oldEnd -lt $oldStart) { throw 'Unexpected test script layout' }
+          $legacy = @'
+            $before=@(Videos).Count
+            $pill=Select-Region
+            Write-Host 'LEGACY_GUI_AUTO_START_AFTER_SELECTION'
+            Start-Sleep -Seconds 3
+            Click-Capsule $pill 382
+            $end=(Get-Date).AddSeconds(15)
+            do {
+              Start-Sleep -Milliseconds 200
+              $visible=[KadrVideoUi]::Find([uint32]$proc.Id,'KADR_RECORDING_OVERLAY','',$true)
+            } while($visible -ne [IntPtr]::Zero -and (Get-Date) -lt $end)
+            if($visible -ne [IntPtr]::Zero){throw 'Legacy recording capsule did not close on Stop'}
+            Start-Sleep -Seconds 3
+            $output = @(Videos)
+            if($output.Count -ne ($before+1)){throw "Expected one legacy MP4; got $($output.Count-$before)"}
+            $metadata=ffprobe -v error -show_streams -show_format -of json $output[0].FullName | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw 'Legacy MP4 could not be probed' }
+            $video = $metadata.streams | Where-Object codec_type -eq 'video' | Select-Object -First 1
+            if (!$video -or [Math]::Abs([int]$video.width-320) -gt 2 -or [Math]::Abs([int]$video.height-240) -gt 2) { throw 'Wrong legacy geometry' }
+            Write-Host "LEGACY_GUI_STOP_MP4_PASS resolution=$($video.width)x$($video.height) duration=$($metadata.format.duration)"
+          '@
+          $script = $script.Substring(0,$oldStart) + $legacy + $nl + $script.Substring($oldEnd)
           $anchor = "  Test-Compression" + $nl + "} catch {"
           if (!$script.Contains($anchor)) { throw 'Unexpected test script layout' }
           $check = @'
