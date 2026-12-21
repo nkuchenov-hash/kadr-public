@@ -50,7 +50,7 @@ jobs:
           if (!$v.StartsWith($env:AUDIT_VERSION)) { throw "Installed EXE version mismatch: $v" }
           Get-Process kadr -ErrorAction SilentlyContinue | Stop-Process -Force
       - name: Drag a real tray row onto a separate Windows FileDrop target
-        shell: powershell
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           Add-Type -AssemblyName System.Drawing
@@ -64,6 +64,22 @@ jobs:
             [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
             [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
             [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c,string t);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h,out uint id);
+            [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h,System.Text.StringBuilder c,int n);
+            public delegate bool Enumeration(IntPtr h,IntPtr l);
+            [DllImport("user32.dll")] public static extern bool EnumWindows(Enumeration cb,IntPtr l);
+            public static IntPtr FindOwned(uint id,string c) {
+              IntPtr found=IntPtr.Zero;
+              EnumWindows((h,l)=> {
+                uint pid; GetWindowThreadProcessId(h,out pid);
+                if(pid!=id) return true;
+                var cls=new System.Text.StringBuilder(256); GetClassName(h,cls,cls.Capacity);
+                if(cls.ToString()!=c) return true;
+                found=h; return false;
+              },IntPtr.Zero);
+              return found;
+            }
+            public static IntPtr FindTitle(string title) { return FindWindow(null,title); }
             [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,IntPtr wp,IntPtr lp,uint flags,uint timeout,out IntPtr reply);
             [DllImport("user32.dll")] public static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr ext);
             public static void Left(bool pressed) { mouse_event(pressed ? 2u:4u,0,0,0,UIntPtr.Zero); }
@@ -110,13 +126,19 @@ jobs:
             $broker = [IntPtr]::Zero
             $ready = $false
             for($i=0;$i -lt 120;$i++){
-              $broker=[AuditUI]::FindWindow('FLUTTER_RUNNER_WIN32_WINDOW',$null)
+              $broker=[AuditUI]::FindOwned([uint32]$proc.Id,'FLUTTER_RUNNER_WIN32_WINDOW')
               $reply=[IntPtr]::Zero
               if ($broker -ne [IntPtr]::Zero -and [AuditUI]::SendMessageTimeout($broker,[uint32](0x8000+0x4C),[IntPtr]::Zero,[IntPtr]::Zero,2,500,[ref]$reply) -ne [IntPtr]::Zero -and $reply.ToInt64() -eq 1){ $ready=$true;break }
               Start-Sleep -Milliseconds 250
             }
-            if(!$ready){ throw 'Installed KADR bootstrap did not finish' }
-            $target=[AuditUI]::FindWindow($null,$targetTitle)
+            if(!$ready){
+              $proc.Refresh()
+              Write-Host "BOOTSTRAP_DIAG pid=$($proc.Id) exited=$($proc.HasExited) broker=$broker target=$([AuditUI]::FindTitle($targetTitle)) interactive=$([Environment]::UserInteractive)"
+              $log=Join-Path $env:LOCALAPPDATA 'KADR/kadr.log'
+              if(Test-Path $log){ Get-Content $log -Tail 35 | Write-Host }
+              throw 'Installed KADR bootstrap did not finish'
+            }
+            $target=[AuditUI]::FindTitle($targetTitle)
             if ($target -eq [IntPtr]::Zero){throw 'External OLE target not ready'}
             $tr=New-Object AuditUI+RECT
             [void][AuditUI]::GetWindowRect($target,[ref]$tr)
@@ -125,7 +147,7 @@ jobs:
               $ack=[IntPtr]::Zero
               if ([AuditUI]::SendMessageTimeout($broker,[uint32](0x8000+0x4B),[IntPtr]::Zero,[IntPtr]::Zero,3,2000,[ref]$ack) -eq [IntPtr]::Zero -or $ack.ToInt64() -ne 1){throw 'Real tray broker did not acknowledge'}
               for($j=0;$j -lt 80;$j++){
-                $w=[AuditUI]::FindWindow('KADR_TRAY_POPUP_HOST',$null)
+                $w=[AuditUI]::FindOwned([uint32]$proc.Id,'KADR_TRAY_POPUP_HOST')
                 if($w -ne [IntPtr]::Zero -and [AuditUI]::IsWindowVisible($w)){return $w}
                 Start-Sleep -Milliseconds 100
               }
